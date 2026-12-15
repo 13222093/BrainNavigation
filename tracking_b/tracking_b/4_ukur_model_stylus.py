@@ -30,6 +30,9 @@ from arsip import arsipkan
 import geometri as g
 
 N_FRAMES = 100
+# Frame dibuang kalau error proyeksi ulang stereo (rata2 per LED, kiri+kanan) di atas ini:
+# tanda salah satu titik bukan LED (pantulan / lampu latar) atau LED tertukar.
+MAKS_ERR_PX = 3.0
 
 
 def main():
@@ -37,6 +40,7 @@ def main():
     cam = tc.StereoCamera()
     samples = {n: [] for n in tc.LED_NAMES}
     recording = False
+    dibuang = 0
     print("Letakkan stylus diam di depan kamera. SPASI = mulai rekam, Q = keluar.")
 
     while True:
@@ -47,14 +51,26 @@ def main():
         dr, _ = tc.detect_leds(fr, "R")
         pts = tc.triangulate_all(dl, dr, calib)
 
-        if recording and all(pts[n] is not None for n in tc.LED_NAMES):
+        lengkap = all(pts[n] is not None for n in tc.LED_NAMES)
+        err = tc.last_match["err_px"] if lengkap else None
+        bagus = lengkap and err is not None and err <= MAKS_ERR_PX
+        if recording and lengkap and not bagus:
+            dibuang += 1
+        if recording and bagus:
             for n in tc.LED_NAMES:
                 samples[n].append(pts[n])
             if len(samples["red"]) >= N_FRAMES:
                 break
 
-        info = f"rekam {len(samples['red'])}/{N_FRAMES}" if recording else "SPASI = mulai rekam"
+        info = f"rekam {len(samples['red'])}/{N_FRAMES} (dibuang {dibuang})" if recording else "SPASI = mulai rekam"
         cv2.putText(fl, info, (30, 80), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
+        if not lengkap:
+            status, warna = "3 LED belum terlihat di kedua kamera", (0, 0, 255)
+        elif bagus:
+            status, warna = f"OK  error {err:.1f} px", (0, 255, 0)
+        else:
+            status, warna = f"error {err:.1f} px > {MAKS_ERR_PX:.0f}: ada titik bukan LED", (0, 165, 255)
+        cv2.putText(fl, status, (30, 120), cv2.FONT_HERSHEY_SIMPLEX, 1.0, warna, 2)
         tc.tampilkan("Kiri", tc.draw_detections(fl, dl, "KIRI"))
         tc.tampilkan("Kanan", tc.draw_detections(fr, dr, "KANAN"))
         k = cv2.waitKey(1) & 0xFF
@@ -70,6 +86,7 @@ def main():
 
     mean = {n: np.mean(samples[n], axis=0) for n in tc.LED_NAMES}
     print("=" * 60)
+    print(f"Frame dipakai {N_FRAMES}, dibuang {dibuang} (error proyeksi ulang > {MAKS_ERR_PX} px)")
     for n in tc.LED_NAMES:
         s = np.std(samples[n], axis=0)
         print(f"{n:6s}: rata2 {np.round(mean[n], 2)} mm | std xyz {np.round(s, 3)} mm")

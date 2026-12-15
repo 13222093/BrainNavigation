@@ -538,11 +538,21 @@ WARNA_SLOT = {
 }
 
 
+NAMA_SLOT = {"red": "merah", "green": "kuning", "blue": "hijau"}
+
+
 def draw_detections(frame, dets, label=None):
-    warna = DISPLAY_COLORS if LED_DETECT == "hsv" else WARNA_SLOT
+    hsv = LED_DETECT == "hsv"
+    warna = DISPLAY_COLORS if hsv else WARNA_SLOT
     if label:
         cv2.putText(frame, label, (30, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
     for name, d in dets.items():
         if d is not None:
-            cv2.circle(frame, (int(d[0]), int(d[1])), 9, warna[name], 2)
+            c = (int(d[0]), int(d[1]))
+            # garis luar gelap dulu, supaya lingkaran tetap terlihat di atas cahaya LED warna sama
+            cv2.circle(frame, c, 16, (0, 0, 0), 5)
+            cv2.circle(frame, c, 16, warna[name], 2)
+            teks = name if hsv else NAMA_SLOT[name]
+            cv2.putText(frame, teks, (c[0] + 20, c[1] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (0, 0, 0), 5)
+            cv2.putText(frame, teks, (c[0] + 20, c[1] - 12), cv2.FONT_HERSHEY_SIMPLEX, 0.8, warna[name], 2)
     return frame
