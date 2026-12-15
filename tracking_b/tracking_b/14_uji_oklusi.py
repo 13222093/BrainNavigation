@@ -66,6 +66,12 @@ JARAK_DESAIN = {"hijau-merah": 100.0, "hijau-kuning": 39.05, "merah-kuning": 80.
 TOL_DESAIN_MM = 5.0      # model beda lebih dari ini dari desain -> kemungkinan masih marker lama
 TOL_PASANGAN_MM = 5.0    # 2 LED dianggap pasangan tertentu kalau jaraknya sedekat ini dengan model
 MAKS_RMS_MM = 1.5        # sama dengan StylusTracker
+# 3 titik 3D yang ditolak StylusTracker (bentuk meleset > 3 mm / rms > 1,5 mm, sering terjadi saat
+# dek stylus dilihat miring) tetap dipakai untuk pose PELABELAN kalau konsisten di dua kamera dan
+# bentuk segitiganya sedekat ini dengan model. Pantulan / titik salah membuat segitiga meleset puluhan mm.
+TOL_3D_LONGGAR_MM = 8.0
+MAKS_ERR_STEREO_PX = 3.0  # sama dengan 4_ukur_model_stylus
+SUMBER_DITOLAK = "3 LED (ditolak tracker)"
 UMUR_POSE_MAKS = 0.5     # s; pose lebih lama dari ini -> label per kamera tak pasti
 # pose dari 2 LED ditolak kalau lompatannya tidak mungkin untuk tangan (label LED tertukar,
 # biasanya saat stylus keluar pandangan): batas = dasar + kecepatan x selang waktu
@@ -232,6 +238,25 @@ class PencatatOklusi:
     def segar(self, waktu):
         return self.R is not None and (waktu - self.t_pose) <= UMUR_POSE_MAKS
 
+    def _pose_tiga_longgar(self, tri):
+        """Pose dari 3 titik 3D pipeline yang ditolak StylusTracker. None kalau tidak 3 titik,
+        tidak konsisten di dua kamera, atau bentuk segitiganya jauh dari model."""
+        err = tc.last_match.get("err_px")
+        P = [np.asarray(tri[n], float) for n in tc.LED_NAMES if tri.get(n) is not None]
+        if err is None or err > MAKS_ERR_STEREO_PX or len(P) != 3 or not all(np.all(np.isfinite(p)) for p in P):
+            return None
+        best = None
+        for perm in itertools.permutations(range(3)):
+            Q = np.vstack([P[i] for i in perm])          # Q[k] dipasangkan dengan self.MM[k] (urutan FISIK)
+            e = max(abs(float(np.linalg.norm(Q[a] - Q[b])) - float(np.linalg.norm(self.MM[a] - self.MM[b])))
+                    for a, b in itertools.combinations(range(3), 2))
+            if best is None or e < best[0]:
+                best = (e, Q)
+        if best[0] > TOL_3D_LONGGAR_MM:
+            return None
+        R, t, rms, _ = g.kabsch(self.MM, best[1])
+        return (R, t) if rms <= TOL_3D_LONGGAR_MM else None
+
     def _masuk_akal(self, R, t, waktu):
         """Pose baru dari 2 LED wajar dibanding pose terakhir? (cegah label tertukar)"""
         dt = max(waktu - self.t_pose, 0.0)
@@ -355,8 +380,13 @@ class PencatatOklusi:
         """
         det_uv = {c: [(d[0], d[1]) for d in det[c].values() if d is not None] for c in KAMERA}
         jenis = None
+        pose3 = None if out["status"] == "TRACKING" else self._pose_tiga_longgar(tri)
         if out["status"] == "TRACKING" and out["R"] is not None:
             self._set_pose(out["R"], out["t"], waktu, "3 LED")
+            jenis = "putar"
+        elif pose3 is not None:
+            # ketiga LED terlihat di dua kamera; tracker menolak karena akurasi, bukan oklusi
+            self._set_pose(pose3[0], pose3[1], waktu, SUMBER_DITOLAK)
             jenis = "putar"
         else:
             if self.yakin and self.segar(waktu):
@@ -423,6 +453,7 @@ class Statistik:
         self.status = Counter()
         self.per_kam = {(c, n): Counter() for c in KAMERA + ("3D",) for n in FISIK}
         self.kategori = Counter()
+        self.ditolak = 0            # frame: 3 LED terlihat di dua kamera tapi ditolak StylusTracker
         self.kejadian = []
         self.aktif = {}
 
@@ -442,6 +473,7 @@ class Statistik:
             self.durasi += waktu - self.t_prev
         self.t_prev = waktu
         self.status[cat["status"]] += 1
+        self.ditolak += cat["sumber"] == SUMBER_DITOLAK
         self.kategori[kategori_3d(cat)] += 1
         mulai = []
         for c in KAMERA + ("3D",):
@@ -480,6 +512,8 @@ class Statistik:
                                                      for k in ("TRACKING", "PARTIAL", "LOST")),
              f"Frame tak pasti (pose belum ada / lepas): {pct(self.kategori['tak pasti']):.1f}%   "
              f"luar frame: {pct(self.kategori['luar frame']):.1f}%",
+             f"3 LED terlihat di dua kamera tapi DITOLAK tracker (segitiga meleset > 3 mm / rms > 1,5 mm): "
+             f"{pct(self.ditolak):.1f}%  -> masalah akurasi, bukan oklusi",
              "",
              "LED terhalang per kamera: % frame | jumlah kejadian | lama median / maks (s)"]
         s.append(f"{'':8s}" + "".join(f"{NAMA_KAM[c]:>34s}" for c in KAMERA + ("3D",)))
