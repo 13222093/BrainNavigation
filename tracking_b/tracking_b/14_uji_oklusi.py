@@ -80,17 +80,21 @@ JEDA_FOTO_S = 1.0        # foto kejadian yang sama (kamera + LED) paling sering 
 # ---------------------------------------------------------------------------
 # GEOMETRI
 # ---------------------------------------------------------------------------
+# 4_ukur_model_stylus menyimpan baris model berurutan slot red/green/blue = hue terkecil/tengah/
+# terbesar saat ketiga LED terlihat. Untuk LED merah/kuning/hijau urutan hue itu selalu
+# merah < kuning < hijau, apa pun letak LED-nya di stylus.
+SLOT_FISIK = {"merah": 0, "kuning": 1, "hijau": 2}
+
+
 def identitas_fisik(model):
-    """Slot model (red/green/blue dari 4_ukur_model_stylus) -> nama fisik, dari jarak antar-LED."""
-    pas = {(i, j): float(np.linalg.norm(model[i] - model[j]))
-           for i, j in itertools.combinations(range(3), 2)}
-    pendek, tengah, panjang = sorted(pas, key=pas.get)
-
-    def sama(a, b):
-        return (set(a) & set(b)).pop()
-
-    idx = {"hijau": sama(pendek, panjang), "merah": sama(tengah, panjang), "kuning": sama(pendek, tengah)}
-    ukur = {"hijau-merah": pas[panjang], "hijau-kuning": pas[pendek], "merah-kuning": pas[tengah]}
+    """Slot model -> nama fisik (dari urutan warna, bukan dari letak), plus jarak antar-LED terukur.
+    Sengaja tidak menebak dari jarak: stylus rakitan bisa berbeda dari CAD (mis. merah dan hijau
+    tertukar tempat), dan tebakan jarak akan menukar nama di laporan."""
+    idx = dict(SLOT_FISIK)
+    p = {n: np.asarray(model[i], float) for n, i in idx.items()}
+    ukur = {k: float(np.linalg.norm(p[a] - p[b]))
+            for k, (a, b) in {"hijau-merah": ("hijau", "merah"), "hijau-kuning": ("hijau", "kuning"),
+                              "merah-kuning": ("merah", "kuning")}.items()}
     return idx, ukur
 
 
@@ -540,10 +544,15 @@ def teks_led(cat, cam):
 
 
 def cek_model(jarak_model):
-    beda = {k: jarak_model[k] - JARAK_DESAIN[k] for k in JARAK_DESAIN}
     print("Jarak antar-LED model (mm): " + ", ".join(
         f"{k} {jarak_model[k]:.1f} (desain {JARAK_DESAIN[k]:.1f})" for k in JARAK_DESAIN))
-    if max(abs(v) for v in beda.values()) > TOL_DESAIN_MM:
+    # bentuk segitiga dibandingkan dari jarak yang diurutkan: tidak peduli LED mana di posisi mana
+    beda = [a - b for a, b in zip(sorted(jarak_model.values()), sorted(JARAK_DESAIN.values()))]
+    dekat = "merah" if jarak_model["merah-kuning"] < jarak_model["hijau-kuning"] else "hijau"
+    if dekat != "hijau":
+        print("Catatan: LED kuning paling dekat ke MERAH (di CAD dekat hijau): merah dan hijau bertukar tempat.")
+        print("         Nama LED di laporan diambil dari warna, jadi tetap benar.")
+    if max(abs(v) for v in beda) > TOL_DESAIN_MM:
         print("PERINGATAN: model ini BUKAN stylus T (beda > "
               f"{TOL_DESAIN_MM:.0f} mm dari desain). Jalankan 4_ukur_model_stylus.py dengan stylus T dulu,")
         print("            kalau tidak, LED tidak akan pernah cocok dan hasilnya tak pasti semua.")
