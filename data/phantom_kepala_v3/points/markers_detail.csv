@@ -1,0 +1,14 @@
+name,role,point_x,point_y,point_z,hole_entrance_x,hole_entrance_y,hole_entrance_z,normal_x,normal_y,normal_z,note
+M1,fiducial,-32.708,-91.498,33.993,-34.487,-94.497,34.295,-0.5082,-0.8569,0.0862,right forehead
+M2,fiducial,33.821,-90.09,33.711,35.68,-93.014,34.202,0.5311,-0.8357,0.1401,left forehead
+M3,fiducial,-66.386,-46.144,31.641,-69.632,-47.227,32.375,-0.9275,-0.3096,0.2097,right temporal (above the ear zone)
+M4,fiducial,66.305,-44.878,31.219,69.375,-46.174,32.292,0.877,-0.3702,0.3065,left temporal (above the ear zone)
+M5,fiducial,-52.623,66.578,59.365,-54.955,68.233,61.384,-0.6663,0.4728,0.5767,right parieto-occipital
+M6,fiducial,55.058,67.546,60.056,57.102,69.504,62.115,0.5841,0.5594,0.5882,left parieto-occipital
+M7,fiducial,0.803,108.553,14.844,0.683,112.049,14.942,-0.0344,0.999,0.0281,occipital midline
+TG,target,21.933,-13.36,85.278,22.939,-13.813,88.599,0.2873,-0.1293,0.9491,"target marker, left frontal near the vertex (assumed entry point)"
+U1,fiducial,-32.93,-41.751,76.177,-34.214,-42.929,79.212,-0.367,-0.3364,0.8672,"top set: right frontal, high"
+U2,fiducial,34.224,-44.363,72.57,35.949,-45.181,75.504,0.4929,-0.2335,0.8381,"top set: left frontal, high"
+U3,fiducial,-37.18,18.06,83.903,-38.653,17.978,87.077,-0.421,-0.0234,0.9068,"top set: right parietal, high"
+U4,fiducial,43.73,24.061,80.885,45.03,23.567,84.096,0.3716,-0.141,0.9176,"top set: left parietal, high"
+U5,fiducial,0.803,49.124,89.636,1.063,50.415,92.879,0.0741,0.3688,0.9266,"top set: posterior vertex, midline"

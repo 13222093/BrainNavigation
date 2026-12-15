@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+# foto kalibrasi (besar, bisa diambil ulang dengan 1_capture.py)
+calibration_images/
+# arsip otomatis dan hasil uji (CSV, log)
+output/arsip/
+output/*.csv
+output/*.txt

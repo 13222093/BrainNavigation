@@ -1,0 +1,7 @@
+name,x,y,z,role,note
+nasion,-7.0,-105.4,-8.0,fiducial,anatomical landmark: confirm by clicking in NeuroNav
+pronasale,-7.0,-123.4,-59.5,fiducial,anatomical landmark: confirm by clicking in NeuroNav
+endocanthion_R,-14.5,-91.6,-21.5,fiducial,anatomical landmark: confirm by clicking in NeuroNav
+endocanthion_L,10.0,-91.1,-20.0,fiducial,anatomical landmark: confirm by clicking in NeuroNav
+alar_crease_R,-24.0,-99.6,-47.0,fiducial,anatomical landmark: confirm by clicking in NeuroNav
+alar_crease_L,18.5,-100.2,-49.0,fiducial,anatomical landmark: confirm by clicking in NeuroNav

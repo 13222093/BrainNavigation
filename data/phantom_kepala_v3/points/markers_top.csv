@@ -1,0 +1,7 @@
+name,x,y,z,role,note
+TG,21.93,-13.36,85.28,target,"target marker, left frontal near the vertex (assumed entry point)"
+U1,-32.93,-41.75,76.18,fiducial,"top set: right frontal, high"
+U2,34.22,-44.36,72.57,fiducial,"top set: left frontal, high"
+U3,-37.18,18.06,83.9,fiducial,"top set: right parietal, high"
+U4,43.73,24.06,80.88,fiducial,"top set: left parietal, high"
+U5,0.8,49.12,89.64,fiducial,"top set: posterior vertex, midline"

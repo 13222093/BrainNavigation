@@ -1,0 +1,6 @@
+numpy>=1.24
+pydicom>=2.4
+PyQt5>=5.15
+vtk>=9.2                # 3D
+opencv-python>=4.8      # dibutuhkan tracking_b; di Linux tanpa layar pakai opencv-python-headless
+pytest>=7

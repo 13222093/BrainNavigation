@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+dwinos/build/
+dwinos/dist/
+*.log

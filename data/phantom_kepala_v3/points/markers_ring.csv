@@ -1,0 +1,9 @@
+name,x,y,z,role,note
+M1,-32.71,-91.5,33.99,fiducial,right forehead
+M2,33.82,-90.09,33.71,fiducial,left forehead
+M3,-66.39,-46.14,31.64,fiducial,right temporal (above the ear zone)
+M4,66.31,-44.88,31.22,fiducial,left temporal (above the ear zone)
+M5,-52.62,66.58,59.37,fiducial,right parieto-occipital
+M6,55.06,67.55,60.06,fiducial,left parieto-occipital
+M7,0.8,108.55,14.84,fiducial,occipital midline
+TG,21.93,-13.36,85.28,target,"target marker, left frontal near the vertex (assumed entry point)"
