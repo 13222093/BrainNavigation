@@ -239,7 +239,7 @@ def color_masks(frame, hsv_ranges=None):
 
 
 # ---------------------------------------------------------------------------
-# DETEKSI LED: mode "rank" (default) dan mode "hsv"
+# DETEKSI LED: mode "rank", "adaptif" (rank + LED redup), dan mode "hsv"
 # ---------------------------------------------------------------------------
 # Mode "rank": cari titik paling TERANG (tanpa melihat warna), lalu beri nama
 # berdasarkan URUTAN hue: terendah = merah, tengah = hijau, tertinggi = biru.
@@ -265,8 +265,9 @@ def _hue_shift(h):
     return np.where(h >= 150, h - 180.0, h)
 
 
-def _bright_blobs(frame):
-    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+def _bright_blobs(frame, hsv=None):
+    if hsv is None:                           # hsv boleh dikirim dari luar supaya tidak dihitung dua kali
+        hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
     v = hsv[:, :, 2]
     _, core = cv2.threshold(v, BRIGHT_V, 255, cv2.THRESH_BINARY)
     core = cv2.morphologyEx(core, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
@@ -299,8 +300,87 @@ def _bright_blobs(frame):
     return blobs
 
 
-def _detect_rank(frame, cam):
-    blobs = sorted(_bright_blobs(frame), key=lambda b: b["bright"], reverse=True)
+# Mode "adaptif": SAMA PERSIS dengan "rank" selama >= 3 blob lolos ambang BRIGHT_V.
+# Kalau kurang dari 3 (biasanya LED hijau GaP yang redup), LED redup dicari lagi di
+# ambang BRIGHT_V_MIN. Titik tengah LED redup dihitung hanya dari piksel >= ADAPT_FRAC
+# x puncak LED itu sendiri, jadi pendaran casing di sekitarnya tidak ikut menggeser.
+BRIGHT_V_MIN = getattr(cfg, "BRIGHT_V_MIN", 100)
+ADAPT_FRAC = 0.7             # 0,7 x 255 ~ 180: LED jenuh diperlakukan sama dengan mode rank
+RESCUE_MAX_AREA = 1500       # piksel; LED redup kecil, bidang terang lebar (kertas, dinding) ditolak
+
+
+def _hue_cincin(hs, m):
+    """Hue median di inti + cincin sekitarnya (inti sering putih jenuh); 0 kalau tidak berwarna."""
+    ring = cv2.dilate(m, np.ones((2 * RING_PX + 1, 2 * RING_PX + 1), np.uint8))
+    sel = (ring > 0) & (hs[:, :, 1] > 60) & (hs[:, :, 2] > 40)
+    return float(np.median(_hue_shift(hs[:, :, 0][sel]))) if sel.sum() >= 3 else 0.0
+
+
+SAT_V = 250                  # puncak >= ini = LED jenuh: titik tengah mode rank sudah paling baik
+
+
+def _titik_relatif(v, b):
+    """LED tidak jenuh: hitung ulang titik tengah dari piksel >= ADAPT_FRAC x puncaknya sendiri.
+    Ambang tetap BRIGHT_V hanya mengambil pucuk blob, yang mudah miring karena pendaran casing."""
+    r = int(np.sqrt(b["area"])) + RING_PX + 4
+    u0, v0 = int(round(b["u"])), int(round(b["v"]))
+    x0, y0 = max(u0 - r, 0), max(v0 - r, 0)
+    x1, y1 = min(u0 + r + 1, v.shape[1]), min(v0 + r + 1, v.shape[0])
+    vv = v[y0:y1, x0:x1].astype(np.float32)
+    puncak = float(vv.max())
+    if puncak >= SAT_V:
+        return b
+    thr = max(float(BRIGHT_V_MIN), ADAPT_FRAC * puncak)
+    _, lab = cv2.connectedComponents((vv >= thr).astype(np.uint8))
+    ci = lab[min(v0 - y0, lab.shape[0] - 1), min(u0 - x0, lab.shape[1] - 1)]
+    if ci == 0:
+        return b
+    M = cv2.moments(vv * (lab == ci))
+    if M["m00"] == 0:
+        return b
+    return dict(b, u=x0 + M["m10"] / M["m00"], v=y0 + M["m01"] / M["m00"])
+
+
+def _adaptive_blobs(frame):
+    hsv = cv2.cvtColor(frame, cv2.COLOR_BGR2HSV)
+    v = hsv[:, :, 2]
+    blobs = [_titik_relatif(v, b) for b in _bright_blobs(frame, hsv)]
+    if len(blobs) >= 3 or BRIGHT_V_MIN >= BRIGHT_V:
+        return blobs
+    _, low = cv2.threshold(v, BRIGHT_V_MIN, 255, cv2.THRESH_BINARY)
+    low = cv2.morphologyEx(low, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    n, labels, stats, _ = cv2.connectedComponentsWithStats(low)
+    hmax, wmax = v.shape[0] - 1, v.shape[1] - 1
+    sudah = {int(labels[min(int(round(b["v"])), hmax), min(int(round(b["u"])), wmax)]) for b in blobs}
+    extra = []
+    for i in range(1, n):
+        area = stats[i, cv2.CC_STAT_AREA]
+        if i in sudah or area < BRIGHT_MIN_AREA or area > RESCUE_MAX_AREA:
+            continue                          # i in sudah = LED terang yang sudah ketemu
+        x, y, w, h = stats[i, :4]
+        pad = RING_PX + 2
+        x0, y0 = max(x - pad, 0), max(y - pad, 0)
+        x1, y1 = min(x + w + pad, v.shape[1]), min(y + h + pad, v.shape[0])
+        vv = v[y0:y1, x0:x1].astype(np.float32)
+        lab = labels[y0:y1, x0:x1] == i
+        thr = max(float(BRIGHT_V_MIN), ADAPT_FRAC * float(vv[lab].max()))
+        m = (lab & (vv >= thr)).astype(np.uint8)
+        luas = int(m.sum())
+        if luas < BRIGHT_MIN_AREA:
+            continue
+        M = cv2.moments(vv * m)
+        if M["m00"] == 0:
+            continue
+        extra.append({"u": x0 + M["m10"] / M["m00"], "v": y0 + M["m01"] / M["m00"], "area": float(luas),
+                      "hue": _hue_cincin(hsv[y0:y1, x0:x1], m), "bright": float(M["m00"]), "redup": True})
+    extra.sort(key=lambda b: b["bright"], reverse=True)
+    return blobs + extra[:3 - len(blobs)]
+
+
+def _detect_rank(frame, cam, blobs=None):
+    if blobs is None:
+        blobs = _bright_blobs(frame)
+    blobs = sorted(blobs, key=lambda b: b["bright"], reverse=True)
     n_all = len(blobs)
     dets = {n: None for n in LED_NAMES}
     if n_all >= 3:
@@ -338,6 +418,8 @@ def detect_leds(frame, cam="L"):
     """
     if LED_DETECT == "hsv":
         return _detect_hsv(frame)
+    if LED_DETECT == "adaptif":
+        return _detect_rank(frame, cam, _adaptive_blobs(frame))
     return _detect_rank(frame, cam)
 
 

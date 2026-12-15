@@ -33,8 +33,13 @@ BACKEND = "DSHOW"     # kamera ELP: DSHOW buka 1,6 s, MJPG 89 fps (MSMF buka +-4
 # Deteksi LED: "rank" = 3 titik paling terang, dinamai dari URUTAN hue
 # (merah < hijau < biru); tahan beda white balance antar kamera.
 # "hsv" = rentang warna tetap (cara lama, setel dengan 9_tuning_hsv.py).
-LED_DETECT = "rank"
+# "adaptif" = sama persis dengan "rank" selama 3 LED lolos BRIGHT_V. Kalau kurang dari 3
+# (mis. LED hijau GaP yang redup), LED redup dicari lagi di ambang BRIGHT_V_MIN; titik
+# tengahnya dari piksel >= 70% puncak LED itu sendiri (pendaran casing tidak ikut).
+# Kembali ke perilaku lama: LED_DETECT = "rank".
+LED_DETECT = "adaptif"
 BRIGHT_V = 180        # ambang terang untuk mode rank; turunkan kalau LED tidak terdeteksi
+BRIGHT_V_MIN = 100    # ambang LED redup (mode adaptif saja); naikkan kalau benda lain ikut terdeteksi
 
 # Exposure Windows = 2^n detik: -5 ~ 30 fps maks, -6 ~ 60 fps, -7 ~ 90 fps.
 # Exposure TIDAK mengubah geometri, jadi boleh beda antara kalibrasi dan tracking.
