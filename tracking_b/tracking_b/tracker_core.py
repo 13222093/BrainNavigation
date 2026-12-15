@@ -389,7 +389,9 @@ def _detect_rank(frame, cam, blobs=None):
             dets[name] = (b["u"], b["v"], b["area"])
         _ref_hue[cam] = {n: b["hue"] for n, b in zip(("red", "green", "blue"), top)}
     elif n_all > 0:
-        ref = _ref_hue.get(cam, _REF_HUE_DEFAULT)
+        # kamera ini belum pernah melihat 3 LED: pinjam acuan hue kamera lain (white balance
+        # dikunci sama), supaya LED yang sama diberi nama yang sama di kiri dan kanan
+        ref = _ref_hue.get(cam) or next(iter(_ref_hue.values()), _REF_HUE_DEFAULT)
         free = set(LED_NAMES)
         for b in blobs:
             name = min(free, key=lambda n: abs(ref[n] - b["hue"]))
@@ -525,10 +527,22 @@ def tampilkan(nama, frame):
     cv2.imshow(nama, frame)
 
 
+# Mode "rank"/"adaptif": nama slot red/green/blue = urutan hue terkecil/tengah/terbesar
+# (nama warisan set LED RGB). Stylus T memakai LED merah/kuning/hijau, jadi slot "green" =
+# LED KUNING dan slot "blue" = LED HIJAU. Lingkaran digambar dengan warna LED aslinya.
+# Identitas LED untuk pose tetap dari jarak antar-LED (geometri), bukan dari warna ini.
+WARNA_SLOT = {
+    "red":   (0, 0, 255),     # LED merah
+    "green": (0, 220, 255),   # LED kuning
+    "blue":  (0, 220, 0),     # LED hijau
+}
+
+
 def draw_detections(frame, dets, label=None):
+    warna = DISPLAY_COLORS if LED_DETECT == "hsv" else WARNA_SLOT
     if label:
         cv2.putText(frame, label, (30, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (255, 255, 255), 2)
     for name, d in dets.items():
         if d is not None:
-            cv2.circle(frame, (int(d[0]), int(d[1])), 9, DISPLAY_COLORS[name], 2)
+            cv2.circle(frame, (int(d[0]), int(d[1])), 9, warna[name], 2)
     return frame
