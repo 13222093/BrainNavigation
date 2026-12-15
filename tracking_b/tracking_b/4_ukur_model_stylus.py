@@ -33,6 +33,9 @@ N_FRAMES = 100
 # Frame dibuang kalau error proyeksi ulang stereo (rata2 per LED, kiri+kanan) di atas ini:
 # tanda salah satu titik bukan LED (pantulan / lampu latar) atau LED tertukar.
 MAKS_ERR_PX = 3.0
+# Target std tiap LED < 0,3 mm (stylus diam). Di atas ini stylus jelas bergerak / tersenggol saat
+# rekam: rata-rata posisinya tidak berarti, jadi model tidak disimpan (model lama tidak tertimpa).
+MAKS_STD_MM = 2.0
 
 
 def main():
@@ -93,6 +96,12 @@ def main():
     dist = g.pairwise_distances(mean)
     for k, v in dist.items():
         print(f"jarak {k:13s}: {v:.2f} mm")
+
+    std_maks = max(float(np.max(np.std(samples[n], axis=0))) for n in tc.LED_NAMES)
+    if std_maks > MAKS_STD_MM:
+        print(f"GAGAL: stylus bergerak saat rekam (std maks {std_maks:.1f} mm > {MAKS_STD_MM:.0f} mm).")
+        print("       Model TIDAK disimpan (model lama tetap dipakai). Sandarkan / jepit stylus sampai diam, ulangi.")
+        return
 
     vals = sorted(dist.values())
     if min(np.diff(vals)) < 5.0:
