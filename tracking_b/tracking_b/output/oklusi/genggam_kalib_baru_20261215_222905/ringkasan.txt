@@ -1,0 +1,21 @@
+RINGKASAN UJI OKLUSI: genggam_kalib_baru
+Rekam 26.6 s, 1267 frame (48 fps)
+Status sistem sekarang: TRACKING 70.7% | PARTIAL 24.6% | LOST 4.7%
+Frame tak pasti (pose belum ada / lepas): 4.4%   luar frame: 0.0%
+3 LED terlihat di dua kamera tapi DITOLAK tracker (segitiga meleset > 3 mm / rms > 1,5 mm): 10.9%  -> masalah akurasi, bukan oklusi
+
+LED terhalang per kamera: % frame | jumlah kejadian | lama median / maks (s)
+                                      kiri                             kanan                                3D
+hijau            5.9%    17x     0.04/0.79         2.8%     5x     0.07/0.66         5.9%    17x     0.04/0.79
+merah            0.0%     0x             -         0.2%     1x     0.09/0.09         0.2%     1x     0.09/0.09
+kuning           0.3%     1x     0.17/0.17         0.3%     1x     0.17/0.17         0.3%     1x     0.17/0.17
+
+Kasus di 3D (LED terhalang di minimal satu kamera):
+  semua terlihat     89.9%  -> TRACKING
+  kuning saja         0.0%  -> bisa ditolong cadangan Cara C (belum ada di kode)
+  hijau saja          5.4%  -> tidak bisa tanpa IMU
+  merah saja          0.0%  -> tidak bisa tanpa IMU
+  2-3 LED             0.3%  -> tidak bisa
+
+Kesimpulan: dari kasus 1 LED terhalang, terbanyak HIJAU (100%). Bentuk T tidak menolong kasus ini: ubah posisi kamera (lebih tinggi, melihat dari atas tangan) lalu uji ulang.
+Catatan: 1-2 frame hilang bisa juga karena deteksi, bukan tangan. Cek foto/.

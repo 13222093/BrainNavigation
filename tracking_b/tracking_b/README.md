@@ -36,7 +36,7 @@ tracking_b/
 ├── arsip.py                ← salin hasil lama ke output/arsip/ sebelum ditimpa
 ├── uji_sintetis.py         ← uji matematika + format data tanpa kamera
 │
-├── 0_cek_kamera.py … 13_tuning_led.py   ← alur kerja bagian B (kalibrasi, stylus, uji)
+├── 0_cek_kamera.py … 14_uji_oklusi.py   ← alur kerja bagian B (kalibrasi, stylus, uji)
 ├── benda_uji.csv           ← koordinat 9 cekungan balok uji (pengganti DICOM saat uji TRE)
 │
 ├── contoh/
@@ -131,6 +131,7 @@ Kalau `KIRIM_DATA = True` di `config.py`, posisi juga dikirim lewat UDP tiap fra
 | 11 | `11_cek_jarak_led.py` | Diagnosis jarak antar-LED dan warna tertukar |
 | 12 | `12_uji_latensi.py` | Latensi end-to-end dengan Arduino (`--port COM5`) |
 | 13 | `13_tuning_led.py` | Tuning kecerahan LED dengan potensiometer |
+| 14 | `14_uji_oklusi.py` | LED mana yang paling sering terhalang saat stylus dipakai, per kamera (`--nama`, `--durasi`). Hasil + foto kejadian di `output/oklusi/` |
 | – | `pelacak_stylus.py` | API untuk software final. `python pelacak_stylus.py --simulasi` = uji cepat |
 | – | `uji_sintetis.py` | Uji matematika + format data tanpa kamera |
 | – | `contoh/contoh_integrasi.py` | Contoh pemakaian API (`--simulasi` tanpa kamera) |
@@ -193,6 +194,7 @@ Error teoretis: kedalaman δZ ≈ Z²·δd / (f·B), lateral δX ≈ Z·δu / f.
 | Residual pivot | `5` | ≤ 1,0 mm |
 | Akurasi jarak (samping & kedalaman) | `8`, `10` | ≤ 1,0 mm |
 | Pulih dari oklusi | `6` baris `[PULIH]` | ≤ 1 s setelah LED terlihat lagi |
+| LED terhalang saat dipakai | `14` | Belum ada target. Penentu: kuning paling sering → buat cadangan Cara C; hijau/merah → ubah posisi kamera |
 | Latensi kamera → koordinat | `12`, `6` tombol P | ≤ 50 ms (sistem SP6 ≤ 100 ms) |
 | TRE sistem (bersama C) | `7` | ≤ 2,0 mm (SP1), internal ≤ 1,5 mm |
 
