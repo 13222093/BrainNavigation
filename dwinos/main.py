@@ -77,6 +77,7 @@ class MainWindow(QMainWindow):
         self.settings = SettingsPage(self.sources, self.testing)
         self.calibration = CalibrationPage()
         self.resume_source = None          # stylus source to start again after a calibration step
+        self.calib_times = None            # saved calibration files at the start of a step
         self.guide = GuidePage()
         self.stack = QStackedWidget()
         for p in (self.home, self.viewer, self.regpage, self.calibration, self.settings, self.guide):
@@ -163,10 +164,16 @@ class MainWindow(QMainWindow):
     def on_calibration_busy(self, busy: bool) -> None:
         """A calibration step needs the cameras: stop the tracker, start it again afterwards."""
         if busy:
+            if self.calib_times is None:
+                self.calib_times = self.calibration.file_times()
             if self.stylus.source in ("tracker", "tracker_sim"):
                 self.resume_source = self.stylus.source
                 self.stylus.stop()
-        elif self.resume_source:
+            return
+        before, self.calib_times = self.calib_times, None
+        if before is not None and before != self.calibration.file_times():
+            self.regpage.calibration_changed()
+        if self.resume_source:
             source, self.resume_source = self.resume_source, None
             self.set_source(source)
 

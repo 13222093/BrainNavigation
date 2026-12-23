@@ -186,3 +186,24 @@ def test_main_window_stops_and_restarts_the_tracker(app, monkeypatch, tmp_path):
     assert win.stack.currentWidget() is win.calibration
     assert win.home.cal.value.text() != "-"
     win.close()
+
+
+def test_new_calibration_drops_the_old_registration(app, monkeypatch, tmp_path):
+    main = pytest.importorskip("main")
+    import registration as reg
+    monkeypatch.setattr(main, "View3D", FakeView)
+    win = main.MainWindow("off", lean=True)
+    win.calibration.folder = str(tmp_path)
+    file = tmp_path / "stereo_calib.npz"
+    file.write_bytes(b"old")
+    win.regpage.points = [reg.Point("A", np.zeros(3), np.ones(3), 0.2)]
+    win.regpage.T = np.eye(4)
+    win.on_calibration_busy(True)                      # accuracy check only: nothing saved, registration stays
+    win.on_calibration_busy(False)
+    assert win.regpage.T is not None and win.regpage.points[0].tracker is not None
+    win.on_calibration_busy(True)
+    file.write_bytes(b"new")
+    os.utime(file, (time.time() + 5, time.time() + 5))
+    win.on_calibration_busy(False)
+    assert win.regpage.T is None and win.regpage.points[0].tracker is None and len(win.regpage.points) == 1
+    win.close()

@@ -151,6 +151,10 @@ boleh bolak-balik tanpa kalibrasi ulang.
 - Sebelum langkah 3 dikerjakan, ukuran dari gambar rancangan yang dipakai (42, 145, 205 mm dari ujung).
 - Frame dengan perkiraan galat ujung di atas 5 mm tidak dipakai, statusnya jadi tidak terlacak.
 - Baru diuji dengan gambar buatan dan foto latar asli. Belum pernah dicoba dengan stylus sungguhan.
+- Terang manik diukur dengan `python cek_terang.py` (tutup DwiNOS dulu). Angka terendah harus di atas 80; tombol S menyimpan
+  exposure untuk laptop itu.
+- Kalibrasi kamera atau pivot yang baru menghapus registrasi lama. Rekam ulang titiknya. Berlaku juga untuk stylus T. Jangan
+  memuat sesi registrasi yang disimpan sebelum kalibrasi itu.
 
 Uji tanpa kamera: `python uji_cincin.py` di `tracking_b\tracking_b\`.
 

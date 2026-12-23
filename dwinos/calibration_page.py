@@ -389,6 +389,19 @@ class CalibrationPage(QWidget):
         return {"stereo_calib.npz": cfg.OUTPUT_FILE, "stylus_model.npz": cfg.STYLUS_FILE,
                 "setelan_lokal.json": settings.FILE}[name]
 
+    def file_times(self) -> dict:
+        """When each saved calibration last changed: a registration made before that is no longer valid."""
+        folder = self.folder
+        if not folder:
+            try:
+                engine()
+                import config as cfg
+            except Exception:  # noqa: BLE001  (tracking_b missing: nothing to compare)
+                return {}
+            folder = cfg.OUTPUT_DIR
+        files = [os.path.join(folder, n) for n in ("stereo_calib.npz", "stylus_model.npz", "stylus_cincin.npz")]
+        return {f: os.path.getmtime(f) if os.path.isfile(f) else None for f in files}
+
     def reload(self) -> None:
         """Read what is already calibrated and fill the step list and the Beranda card."""
         self.kal = self.lens = self.stylus = None
