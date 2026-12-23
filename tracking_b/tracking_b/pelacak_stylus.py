@@ -37,7 +37,10 @@ Isi p.posisi()  (format sama dengan pesan UDP di kirim_data.py, plus beberapa ta
     n_led    : jumlah LED yang terlihat
     rms      : residual pencocokan 3 LED (mm), indikator kualitas; None kalau tidak TRACKING
     dir      : vektor satuan arah tunjuk stylus [dx, dy, dz]; None kalau tidak TRACKING
-    duga_mm  : perkiraan galat ujung (mm) dari letak kamera dan jumlah manik; hanya stylus cincin, selain itu None
+    duga_mm  : perkiraan galat ujung (mm): stylus cincin, atau stylus T saat satu LED tertutup; selain itu None
+    estimasi : True kalau satu LED tertutup dan ujungnya dihitung dari LED yang tersisa (led_hilang.py).
+               Boleh untuk navigasi, jangan untuk registrasi / kalibrasi.
+    hilang   : LED yang tertutup saat estimasi ("merah" / "kuning" / "hijau"), selain itu None
     hilang_s : sudah berapa detik tidak TRACKING (0 kalau sedang TRACKING)
 
 Catatan thread
@@ -171,6 +174,8 @@ class PelacakStylus:
             if ov.get("ujung_px") is not None and pos["status"] == "TRACKING":
                 cv2.circle(kiri, tuple(int(v) for v in ov["ujung_px"]), 7, (255, 0, 255), -1)
             teks = f"{pos['status']} ({pos['n_led']} LED)  {self._fps:.0f} fps"
+            if pos["estimasi"]:
+                teks += f"  PERKIRAAN, {pos['hilang']} tertutup"
             if pos["x"] is not None:
                 teks += f"  ujung {pos['x']:+.1f} {pos['y']:+.1f} {pos['z']:+.1f} mm"
             cv2.putText(kiri, teks, (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 0.9,
@@ -253,7 +258,8 @@ class PelacakStylus:
     @staticmethod
     def _posisi_kosong():
         return {"x": None, "y": None, "z": None, "status": "BELUM_MULAI", "t": None, "frame": 0,
-                "n_led": 0, "rms": None, "dir": None, "duga_mm": None, "hilang_s": 0.0, "_t_hilang": None}
+                "n_led": 0, "rms": None, "dir": None, "duga_mm": None, "estimasi": False, "hilang": None,
+                "hilang_s": 0.0, "_t_hilang": None}
 
     def _jalankan(self, target):
         try:
@@ -286,7 +292,8 @@ class PelacakStylus:
 
     def _proses(self, pts, t_cap, tracker, kf, p_tip, kirim, det_l, det_r, frame_l, frame_r, proj_ujung):
         """Satu frame: pose -> Kalman -> simpan posisi -> UDP -> rekam titik -> callback."""
-        out = tracker.update(pts, t_cap)
+        out = tracker.update(pts, t_cap, (det_l, det_r))
+        estimasi = bool(out.get("estimasi"))
         st = out["status"]
         with self._kunci:
             if self._kf_reset:
@@ -310,7 +317,8 @@ class PelacakStylus:
             lama = self._posisi
             pos = {"x": lama["x"], "y": lama["y"], "z": lama["z"], "status": st, "t": round(t_cap, 6),
                    "frame": lama["frame"] + 1, "n_led": int(out["n_led"]),
-                   "rms": None, "dir": None, "duga_mm": None, "hilang_s": 0.0, "_t_hilang": None}
+                   "rms": None, "dir": None, "duga_mm": None, "estimasi": estimasi and st == "TRACKING",
+                   "hilang": out.get("hilang"), "hilang_s": 0.0, "_t_hilang": None}
             if st == "TRACKING":
                 pos["x"], pos["y"], pos["z"] = (round(float(v), 3) for v in xyz)
                 pos["rms"] = None if out["rms"] is None else round(float(out["rms"]), 4)
@@ -322,7 +330,7 @@ class PelacakStylus:
             self._frame_l, self._frame_r = frame_l, frame_r
             self._overlay = {"det_l": det_l, "det_r": det_r,
                              "ujung_px": proj_ujung(xyz) if xyz is not None else None}
-            if self._rekam is not None and st == "TRACKING":
+            if self._rekam is not None and st == "TRACKING" and not estimasi:
                 self._rekam.append([pos["x"], pos["y"], pos["z"]])
                 if len(self._rekam) >= self._rekam_n:
                     P = np.array(self._rekam)

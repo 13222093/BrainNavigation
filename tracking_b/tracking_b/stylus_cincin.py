@@ -532,7 +532,7 @@ class TrackerCincin:
         self.max_rms = max_rms_mm
         self.last_tip = self.last_ok_time = None
 
-    def update(self, pts, t_now=None):
+    def update(self, pts, t_now=None, dets=None):               # dets hanya dipakai stylus T
         ada = [n for n in NAMA if pts.get(n) is not None and np.all(np.isfinite(pts[n]))]
         out = {"status": "PARTIAL" if len(ada) else "LOST", "R": None, "t": None, "tip": None, "rms": None, "n_led": len(ada),
                "dist_err": None, "duga_mm": None}

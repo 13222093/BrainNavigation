@@ -137,7 +137,7 @@ class Jitter:
         if self.until is None or not sample.new:
             return False
         self.frames += 1
-        if sample.valid:
+        if sample.valid and not sample.estimated:
             self.points.append(sample.raw)
         if sample.t_read >= self.until:
             self.until = None

@@ -96,6 +96,13 @@ KIRIM_SAMPEL = False        # True = tombol S juga mengirim {"type": "sample", .
                             # (default mati: sesuai kesepakatan, C merata-rata fiducial sendiri)
 
 # ---------------------------------------------------------------------------
+# SATU LED TERTUTUP (stylus T, led_hilang.py)
+# 1 = ujung tetap dihitung kalau kuning tertutup, atau satu LED tertutup di satu kamera saja.
+# 0 = cara lama: ketiga LED harus terlihat di kedua kamera.
+# ---------------------------------------------------------------------------
+LED_HILANG = 1
+
+# ---------------------------------------------------------------------------
 # JENIS STYLUS
 # 0 = stylus T (3 LED di satu muka), 1 = stylus cincin (3 manik menyala, terlihat dari semua sisi).
 # Tiap jenis punya file model sendiri, jadi berganti stylus tidak menghapus kalibrasi yang lain.

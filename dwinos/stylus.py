@@ -18,6 +18,8 @@ read() returns a Sample:
     n_led  how many LEDs both cameras see (None for the mouse)
     new    True if this is a frame DwiNOS has not seen before
     t_read when DwiNOS read it (so latency splits into capture -> read -> drawn)
+    estimated  True when one LED is covered and tracking_b worked the tip out from the others:
+           shown while navigating, never used to record registration or test points
 """
 
 from __future__ import annotations
@@ -44,6 +46,7 @@ class Sample:
     n_led: Optional[int] = None
     new: bool = False
     t_read: float = 0.0
+    estimated: bool = False
 
 
 def find_tracking_b() -> Optional[Path]:
@@ -154,7 +157,10 @@ class Stylus:
         if not valid:
             return Sample(None, False, t, d.get("n_led"), new)
         raw = np.array([d["x"], d["y"], d["z"]], float)
-        return Sample(raw, True, t, d.get("n_led"), new)
+        estimated = bool(d.get("estimasi"))
+        if estimated:
+            self.message += f", {d.get('hilang')} tertutup: posisi perkiraan"
+        return Sample(raw, True, t, d.get("n_led"), new, estimated=estimated)
 
     def info(self) -> dict:
         return self.pelacak.info() if self.pelacak is not None else {}
