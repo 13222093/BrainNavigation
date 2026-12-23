@@ -6,7 +6,7 @@ rem Salin seluruh folder dist\<nama>, bukan hanya .exe-nya.
 cd /d "%~dp0"
 
 echo [1/4] Memasang paket...
-python -m pip install -r requirements.txt pyinstaller || goto :fail
+python -m pip install -r requirements.txt pygrabber pyinstaller || goto :fail
 
 echo [2/4] Menjalankan pengujian...
 python -m pytest -q || echo Pengujian gagal: periksa pesan di atas. Executable tetap dibuat.

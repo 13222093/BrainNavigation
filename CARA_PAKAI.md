@@ -85,7 +85,9 @@ MENUNGGU, lalu TERLACAK atau HILANG).
    `data\phantom_kepala_v3\points\markers.csv`. Titik juga bisa ditambah dengan klik kanan
    permukaan 3D (pilih dulu "menambah titik registrasi di sana").
 4. Pilih baris, letakkan ujung stylus di titik itu, tekan **F2** dan tahan diam ±0,5 s.
-   Ulangi untuk minimal 4 titik.
+   Ulangi untuk minimal 4 titik. Gambar kedua kamera ada di bawah tampilan 3D: bingkai hijau = tiga LED
+   terlihat, oranye = ada LED yang tertutup atau dekat tepi gambar tetapi stylus masih terlacak, merah = LED
+   yang terlihat kurang. Kotak di sebelahnya LED yang diperbesar, untuk memeriksa fokus. Garis di antara 3D dan kamera bisa ditarik.
 5. **Hitung registrasi**. FRE dan galat tiap titik muncul; titik bertanda "rekam ulang" direkam lagi.
 6. **Penampil**: tampilan 3D dan tiga irisan mengikuti ujung stylus.
 
@@ -106,7 +108,7 @@ dari folder mana pun script dijalankan.
 | `output\stereo_calib.npz` | `2_calibrate.py` | kalibrasi intrinsik + stereo kedua kamera | kamera digeser/diputar, ring zoom/fokus diputar, resolusi diganti |
 | `output\stylus_model.npz` | `4_ukur_model_stylus.py` lalu `5_kalibrasi_pivot.py` | posisi 3 LED pada stylus + posisi ujung (`p_tip`) | stylus baru, LED dipindah, ujung diganti |
 | `output\hsv.json` (jika ada) | `9_tuning_hsv.py` | rentang warna LED (hanya untuk `LED_DETECT = "hsv"`) | lampu ruangan berubah |
-| `setelan_lokal.json` (jika ada) | DwiNOS, halaman Kalibrasi langkah 1 dan pilihan Jenis stylus | index kamera kiri/kanan di komputer ini dan jenis stylus, menimpa `config.py` | langkah 1 diulang, stylus diganti |
+| `setelan_lokal.json` (jika ada) | DwiNOS, halaman Kalibrasi langkah 1 dan pilihan Jenis stylus (juga di Pengaturan > Stylus) | index kamera kiri/kanan di komputer ini dan jenis stylus, menimpa `config.py` | langkah 1 diulang, stylus diganti |
 | `output\stylus_cincin.npz` (jika ada) | halaman Kalibrasi langkah 3 dan 4, saat stylus cincin dipilih | jarak tiga manik + posisi ujung | stylus cincin baru dirakit, ujung diganti |
 
 Halaman **Kalibrasi** di DwiNOS (bagian 4.2) menulis ke file yang sama. File lama selalu
@@ -140,9 +142,9 @@ Hasil "kurang" tidak disimpan kecuali tombol **Pakai saja** ditekan. Kenapa tida
 pada 6 set foto asli, 8 foto beragam memberi galat jarak 200 mm yang sama dengan 20 foto (median
 0,45 dan 0,43 mm). Rinciannya di `tracking_b\tracking_b\diagnosis\hasil_jumlah_foto.md`.
 
-### 4.2a Stylus cincin (tiga manik menyala)
+### 4.2a Stylus LED lurus, di kode bernama stylus cincin (tiga manik menyala)
 
-Pilih **Jenis stylus > Stylus cincin** di halaman Kalibrasi sebelum langkah 3. Pilihan ini disimpan di
+Pilih **Jenis stylus > LED lurus** di halaman Kalibrasi atau di **Pengaturan > Stylus** sebelum langkah 3. Pilihan ini disimpan di
 komputer itu saja. Stylus T tetap pilihan awal, dan model keduanya disimpan di file terpisah, jadi
 boleh bolak-balik tanpa kalibrasi ulang.
 
@@ -267,7 +269,7 @@ cd dwinos
 python -m pytest -q
 ```
 
-Hasil yang benar: `40 passed`. Uji ini memeriksa pembacaan DICOM, registrasi, alat uji, kalibrasi
+Hasil yang benar: semua `passed` (beberapa bisa `skipped` kalau foto papan catur tidak ada), tanpa `failed`. Uji ini memeriksa pembacaan DICOM, registrasi, alat uji, kalibrasi
 (papan dan stylus buatan yang jawabannya diketahui, serta foto papan asli), dan menjalankan simulasi tracking_b lewat DwiNOS sambil memastikan tidak ada satu file tracking_b
 pun yang berubah.
 

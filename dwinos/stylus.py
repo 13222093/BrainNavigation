@@ -124,6 +124,19 @@ class Stylus:
         self._mouse = np.asarray(xyz, float)
         self._mouse_t = time.perf_counter()
 
+    def cameras(self):
+        """Both pictures and the LEDs found in them, from the same moment: (left, right, leds_left, leds_right),
+        or None while there is no picture. Pictures are BGR, not to be changed. leds = [(u, v)] in pixels,
+        or None with a tracking_b that has no gambar_led()."""
+        p = self.pelacak
+        if p is None:
+            return None
+        if hasattr(p, "gambar_led"):
+            left, right, leds_l, leds_r = p.gambar_led()
+        else:
+            (left, right), leds_l, leds_r = p.gambar(overlay=True), None, None
+        return None if left is None or right is None else (left, right, leds_l, leds_r)
+
     # --------------------------------------------------------------------- read
     def read(self) -> Sample:
         s = self._read()

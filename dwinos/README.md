@@ -17,6 +17,7 @@ dan hanya memanggil API publiknya: `PelacakStylus(simulasi=...)`, `mulai()`, `po
 | `view3d.py` | Tampilan 3D VTK: permukaan, volume samar, bola stylus, titik registrasi, klik kanan |
 | `pages.py` | Halaman Beranda, Penampil, Pengaturan, Panduan |
 | `registration_page.py` | Halaman Registrasi |
+| `camera_view.py` | Gambar dua kamera di halaman Registrasi: LED yang terlihat, dekat tepi, dan fokusnya |
 | `main.py` | Jendela utama, detak 60 Hz, membuka DICOM |
 | `testing.py` | Versi uji saja: perhitungan uji (latensi, pemulihan, jitter, jumlah frame, TRE, log) |
 | `testing_page.py` | Versi uji saja: tab Pengujian |
