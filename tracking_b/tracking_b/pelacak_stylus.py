@@ -187,6 +187,16 @@ class PelacakStylus:
             kanan = cv2.resize(kanan, None, fx=skala, fy=skala, interpolation=cv2.INTER_AREA)
         return kiri, kanan
 
+    def gambar_led(self):
+        """(kiri, kanan, led_kiri, led_kanan) dari frame yang sama, tanpa tulisan. led = [(u, v), ...] piksel, hanya
+        LED yang terlihat kamera itu. Gambarnya tidak disalin: jangan diubah. (None, None, [], []) sebelum frame pertama."""
+        with self._kunci:
+            if self._frame_l is None:
+                return None, None, [], []
+            kiri, kanan, ov = self._frame_l, self._frame_r, self._overlay
+        led = [[(float(d[0]), float(d[1])) for d in ov.get(k, {}).values() if d is not None] for k in ("det_l", "det_r")]
+        return kiri, kanan, led[0], led[1]
+
     def rekam_titik(self, n=30, batas_waktu=10.0):
         """Rata-rata n frame TRACKING BERIKUTNYA (ujung stylus harus diam di titik).
         Return (titik (3,) mm, sebaran RMS mm), atau (None, None) kalau batas_waktu habis.

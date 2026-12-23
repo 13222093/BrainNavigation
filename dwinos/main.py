@@ -37,7 +37,8 @@ import dicom_loader
 import registration as reg
 from appconfig import APP_NAME, APP_VERSION, STATUS_TEXT, STYLE, TICK_HZ, dark_palette
 from calibration_page import CalibrationPage
-from pages import LEAN_SOURCES, SOURCES, TESTING_SOURCES, GuidePage, HomePage, SettingsPage, ViewerPage, status_html
+from pages import (LEAN_SOURCES, SOURCES, STYLUS_KINDS, TESTING_SOURCES, GuidePage, HomePage, SettingsPage, ViewerPage,
+                   status_html)
 from registration_page import RegistrationPage
 from slices import SlicePanel
 from stylus import Stylus
@@ -114,6 +115,9 @@ class MainWindow(QMainWindow):
         self.calibration.summary.connect(h.show_calibration)
         self.calibration.reload()
         s = self.settings
+        s.kind.setCurrentIndex(self.calibration.kind_now)
+        s.kind_changed.connect(self.calibration.change_stylus)
+        self.calibration.kind_changed.connect(s.kind.setCurrentIndex)
         s.source_changed.connect(self.set_source)
         s.restart.connect(lambda: self.set_source(self.stylus.source))
         s.level_changed.connect(self.set_level)
@@ -222,6 +226,8 @@ class MainWindow(QMainWindow):
         if self.square.isVisible() and self.square.styleSheet() != colour:
             self.square.setStyleSheet(colour)
         self.tick_count += 1
+        if self.tick_count % 5 == 0 and self.stack.currentWidget() is self.regpage:
+            self.regpage.cameras.refresh(self.stylus, sample)       # 12 times a second: smooth enough to aim with
         if self.tick_count % 15 == 0:          # status text 4 times a second is enough
             self.update_status(sample, world)
 
@@ -231,8 +237,9 @@ class MainWindow(QMainWindow):
         text = f"{STATUS_TEXT[st.state]}"
         warn = "" if st.pelacak is None or st.has_pivot() else "Ujung stylus BELUM dikalibrasi pivot: yang dilacak pusat LED."
         self.home.stylus.value.setText(status_html(st.state, text))
-        self.home.stylus.detail.setText(f"{label}<br>{st.message}" + (f"<br><span style='color:#ff5050;'>{warn}</span>"
-                                                                      if warn else ""))
+        kind = f"Jenis: {STYLUS_KINDS[self.calibration.kind_now]}<br>" if st.source in ("tracker", "tracker_sim") else ""
+        self.home.stylus.detail.setText(f"{label}<br>{kind}{st.message}" + (f"<br><span style='color:#ff5050;'>{warn}</span>"
+                                                                            if warn else ""))
         self.settings.stylus_status.setText(status_html(st.state, f"{text}: {st.message}"))
         f = lambda p: "-" if p is None else f"{p[0]:.1f} {p[1]:.1f} {p[2]:.1f}"  # noqa: E731
         self.settings.position.setText(f"{f(sample.raw)}  /  {f(world)}")
@@ -363,7 +370,11 @@ def main() -> None:
     app.setStyle("Fusion")
     app.setPalette(dark_palette())
     win = MainWindow("off" if args.source == "sweep" else args.source, args.lean)
-    win.show()
+    room = app.primaryScreen().availableGeometry()   # screen without the taskbar
+    if win.width() > room.width() or win.height() + 40 > room.height():      # 40: the title bar
+        win.showMaximized()
+    else:
+        win.show()
     if args.dicom:
         win.open_dicom(args.dicom)
     if args.source == "sweep":                        # the synthetic path needs the scan first

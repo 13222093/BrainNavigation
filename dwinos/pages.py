@@ -22,6 +22,7 @@ SOURCES = {"tracker": "Stylus asli (kamera stereo, tracking_b)",
            "sweep": "Uji: lintasan sintetis melalui citra",
            "off": "Mati"}
 LEAN_SOURCES = ["tracker", "mouse", "off"]
+STYLUS_KINDS = ["T (3 LED di satu sisi)", "LED lurus (3 manik segaris)"]      # index = STYLUS_CINCIN in tracking_b
 TESTING_SOURCES = ["tracker", "mouse", "tracker_sim", "sweep", "off"]
 
 
@@ -144,6 +145,7 @@ class ViewerPage(QWidget):
 class SettingsPage(QWidget):
     """Tabs: Stylus, Tampilan, Kamera, and Pengujian in the testing build."""
     source_changed = pyqtSignal(str)
+    kind_changed = pyqtSignal(int)
     restart = pyqtSignal()
     level_changed = pyqtSignal(float)
     window_changed = pyqtSignal(float, float)
@@ -166,12 +168,17 @@ class SettingsPage(QWidget):
         for key in sources:
             self.source.addItem(SOURCES[key], key)
         self.source.activated.connect(lambda _i: self.source_changed.emit(self.source.currentData()))
+        self.kind = QComboBox()
+        self.kind.addItems(STYLUS_KINDS)
+        self.kind.setToolTip("Sama dengan pilihan di halaman Kalibrasi. Tiap jenis punya model dan ujungnya sendiri.")
+        self.kind.activated.connect(self.kind_changed.emit)
         b_restart = QPushButton("Mulai ulang sumber")
         b_restart.clicked.connect(self.restart.emit)
         self.stylus_status = QLabel()
         self.stylus_status.setWordWrap(True)
         self.position = QLabel("-")
         f.addRow("Sumber", self.source)
+        f.addRow("Jenis stylus", self.kind)
         f.addRow("", b_restart)
         f.addRow("Status", self.stylus_status)
         f.addRow("Posisi (kamera / citra)", self.position)
@@ -246,11 +253,13 @@ GUIDE = """
 Pertama kali, atau setelah kamera tergeser: Beranda &gt; Kalibrasi, ikuti kelima langkahnya.</li>
 <li><b>Muat DICOM.</b> Beranda &gt; Muat DICOM, pilih folder seri CT/MR. Periksa nama seri dan ukurannya di kotak Citra.</li>
 <li><b>Periksa stylus.</b> Arahkan stylus ke kamera; status harus TERLACAK (hijau). Jika HILANG, pastikan semua
-LED menyala dan terlihat kedua kamera (Pengaturan &gt; Kamera).</li>
+LED menyala dan terlihat kedua kamera (gambarnya ada di halaman Registrasi dan di Pengaturan &gt; Kamera).</li>
 <li><b>Siapkan titik registrasi.</b> Halaman Registrasi: Impor titik (CSV), atau pilih "menambah titik" lalu klik
 kanan permukaan 3D. Pakai minimal 4 titik yang tersebar, tidak segaris.</li>
 <li><b>Rekam titik.</b> Pilih baris, letakkan ujung stylus tepat di titik itu, tahan diam, tekan F2. DwiNOS
-merata-ratakan 30 frame. Sebaran merah (&gt; 0,5 mm) berarti tangan bergerak: rekam ulang.</li>
+merata-ratakan 30 frame. Sebaran merah (&gt; 0,5 mm) berarti tangan bergerak: rekam ulang. Kalau tidak terekam,
+lihat gambar kamera di bawah tampilan 3D: bingkai oranye = ada LED yang
+tertutup atau dekat tepi gambar, merah = LED yang terlihat kurang.</li>
 <li><b>Hitung registrasi.</b> Lihat FRE dan galat tiap titik. Titik bertanda merah kemungkinan salah sentuh:
 rekam ulang dan hitung lagi.</li>
 <li><b>Verifikasi.</b> Sentuh beberapa titik yang dikenal dan periksa jaraknya ("Stylus &rarr; titik terdekat").</li>

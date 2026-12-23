@@ -25,7 +25,7 @@ from PyQt5.QtWidgets import (QCheckBox, QComboBox, QFrame, QHBoxLayout, QLabel, 
                              QVBoxLayout, QWidget)
 
 import stylus
-from pages import TopBar
+from pages import STYLUS_KINDS, TopBar
 
 GREEN, YELLOW, RED, GREY, BLUE = "#30d060", "#e0c040", "#ff5050", "#777777", "#8ab4f8"
 VERDICT = {"baik": GREEN, "cukup": YELLOW, "kurang": RED}
@@ -272,6 +272,7 @@ class Preview(QLabel):
 class CalibrationPage(QWidget):
     busy = pyqtSignal(bool)                # True: release the cameras; False: start the tracker again
     summary = pyqtSignal(str, str)         # status for the card on Beranda: value, detail
+    kind_changed = pyqtSignal(int)         # stylus type now in use (index in STYLUS_KINDS)
 
     def __init__(self, folder=None) -> None:
         """folder: where results are written (tests); None = tracking_b's own output folder."""
@@ -304,7 +305,7 @@ class CalibrationPage(QWidget):
         ll.addWidget(self.auto)
         kind = QHBoxLayout()
         self.kind = QComboBox()
-        self.kind.addItems(["T (3 LED di satu sisi)", "Cincin (3 manik menyala)"])
+        self.kind.addItems(STYLUS_KINDS)
         self.kind.setToolTip("Tiap jenis stylus punya model dan ujungnya sendiri, jadi berganti tidak menghapus yang lain.")
         kind.addWidget(QLabel("Jenis stylus"))
         kind.addWidget(self.kind, 1)
@@ -365,13 +366,25 @@ class CalibrationPage(QWidget):
             else:
                 import config as cfg
                 self.kind.setCurrentIndex(int(cfg.STYLUS_CINCIN))
+        self.kind_now = self.kind.currentIndex()
         self.kind.activated.connect(self.change_stylus)
         self.reload()
         self.select("kamera")
 
     def change_stylus(self, kind) -> None:
-        """Another stylus: its own model file, its own LED detection. The tracker starts again with it."""
-        _, settings = engine()
+        """Another stylus: its own model file, its own LED detection. The tracker starts again with it.
+        Called from here and from Pengaturan > Stylus; kind_changed keeps the two lists the same."""
+        try:
+            _, settings = engine()
+        except Exception:  # noqa: BLE001  (tracking_b missing: there is no stylus to choose)
+            settings = None
+        if settings is None or self.worker is not None or self.leaving is not None:
+            self.kind.setCurrentIndex(self.kind_now)
+            self.kind_changed.emit(self.kind_now)
+            return
+        self.kind_now = kind
+        self.kind.setCurrentIndex(kind)
+        self.kind_changed.emit(kind)
         self.busy.emit(True)
         saved = settings.simpan(self.path("setelan_lokal.json"), STYLUS_CINCIN=kind)
         if self.folder is None:

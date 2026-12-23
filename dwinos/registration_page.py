@@ -1,4 +1,4 @@
-"""Registrasi page: 3D view on the left, the point list and buttons on the right.
+"""Registrasi page: 3D view with both cameras under it on the left, the point list and buttons on the right.
 
 Workflow (spec SP1, B300 "panduan registrasi"):
     1. Impor titik (CSV) or right-click the 3D surface in "tambah titik" mode
@@ -21,6 +21,7 @@ from PyQt5.QtWidgets import (QAbstractItemView, QFileDialog, QGroupBox, QHBoxLay
 
 import registration as reg
 from appconfig import REG_MAX_SPREAD_MM, REG_SAMPLES, REG_TIMEOUT_S
+from camera_view import CameraPanel
 from pages import TopBar
 
 GOOD, OK, BAD = "#30d060", "#e0c040", "#ff5050"
@@ -56,7 +57,15 @@ class RegistrationPage(QWidget):
         self.top = TopBar("Registrasi")
         root.addWidget(self.top)
         split = QSplitter(Qt.Horizontal)
-        split.addWidget(view3d)
+        left = QSplitter(Qt.Vertical)      # drag the line between them to give the 3D view or the cameras more room
+        self.cameras = CameraPanel()
+        left.addWidget(view3d)
+        left.addWidget(self.cameras)
+        left.setCollapsible(0, False)
+        left.setStretchFactor(0, 1)
+        left.setStretchFactor(1, 0)
+        left.setSizes([620, 260])
+        split.addWidget(left)
         panel = QWidget()
         split.addWidget(panel)
         split.setSizes([900, 560])
