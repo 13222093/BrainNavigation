@@ -173,6 +173,8 @@ def gerak(calib, model, ujung, seed=3, ulang=20):
 
 if __name__ == "__main__":
     kal, st = tc.load_calibration(), np.load(cfg.STYLUS_FILE)
+    if "p_tip" not in st:
+        raise SystemExit("Model stylus belum punya letak ujung: jalankan 5_kalibrasi_pivot.py dulu.")
     simulasi(kal, st["model"], st["p_tip"])
     if glob.glob(os.path.join(cfg.SAVE_DIR_LEFT, "*")):
         papan(kal)
