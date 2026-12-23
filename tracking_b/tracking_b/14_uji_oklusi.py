@@ -605,7 +605,7 @@ def main():
     calib = tc.load_calibration()
     data = np.load(tc.STYLUS_FILE)
     model = data["model"]
-    tracker = g.StylusTracker(model, data["p_tip"] if "p_tip" in data else None)
+    tracker = g.buat_tracker(model, data["p_tip"] if "p_tip" in data else None, calib)
     _, jarak_model = identitas_fisik(np.asarray(model, float))
     cek_model(jarak_model)
 

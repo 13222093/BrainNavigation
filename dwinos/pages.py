@@ -1,10 +1,10 @@
 """The pages of DwiNOS (layout only; main.py connects them):
 
-    Beranda     status of scan, stylus and registration + the three main buttons
+    Beranda     status of scan, stylus, registration and calibration + the four main buttons
     Penampil    3D view + axial, coronal, sagittal (four equal panes)
     Pengaturan  stylus source, display, camera images, testing
     Panduan     written steps and help
-(Registrasi has its own file, registration_page.py, because it also holds the registration logic.)
+(Registrasi and Kalibrasi have their own files, registration_page.py and calibration_page.py.)
 """
 
 from __future__ import annotations
@@ -79,6 +79,7 @@ class HomePage(QWidget):
     load = pyqtSignal()
     viewer = pyqtSignal()
     registration = pyqtSignal()
+    calibration = pyqtSignal()
     settings = pyqtSignal()
     guide = pyqtSignal()
     quit = pyqtSignal()
@@ -101,18 +102,25 @@ class HomePage(QWidget):
 
         cards = QHBoxLayout()
         self.scan, self.stylus, self.reg = Card("CITRA (DICOM)"), Card("STYLUS"), Card("REGISTRASI")
-        for c in (self.scan, self.stylus, self.reg):
+        self.cal = Card("KALIBRASI")
+        for c in (self.scan, self.stylus, self.reg, self.cal):
             cards.addWidget(c, 1)
         root.addLayout(cards)
 
         buttons = QHBoxLayout()
         self.b_load, self.b_viewer, self.b_reg = QPushButton("Muat DICOM"), QPushButton("Penampil"), QPushButton("Registrasi")
-        for b, sig in ((self.b_load, self.load), (self.b_viewer, self.viewer), (self.b_reg, self.registration)):
+        self.b_cal = QPushButton("Kalibrasi")
+        for b, sig in ((self.b_load, self.load), (self.b_viewer, self.viewer), (self.b_reg, self.registration),
+                       (self.b_cal, self.calibration)):
             b.setObjectName("big")
             b.clicked.connect(sig.emit)
             buttons.addWidget(b)
         root.addLayout(buttons)
         root.addStretch(1)
+
+    def show_calibration(self, value: str, detail: str) -> None:
+        self.cal.value.setText(value)
+        self.cal.detail.setText(detail)
 
 
 class ViewerPage(QWidget):
@@ -235,9 +243,9 @@ GUIDE = """
 <h3>Langkah penggunaan</h3>
 <ol>
 <li><b>Pasang kamera.</b> Kedua kamera pada dudukan tetap, dicolok langsung ke laptop (bukan lewat hub).
-Kalibrasi kamera dan stylus dibuat tim pelacakan di folder tracking_b.</li>
+Pertama kali, atau setelah kamera tergeser: Beranda &gt; Kalibrasi, ikuti kelima langkahnya.</li>
 <li><b>Muat DICOM.</b> Beranda &gt; Muat DICOM, pilih folder seri CT/MR. Periksa nama seri dan ukurannya di kotak Citra.</li>
-<li><b>Periksa stylus.</b> Arahkan stylus ke kamera; status harus TERLACAK (hijau). Jika HILANG, pastikan ketiga
+<li><b>Periksa stylus.</b> Arahkan stylus ke kamera; status harus TERLACAK (hijau). Jika HILANG, pastikan semua
 LED menyala dan terlihat kedua kamera (Pengaturan &gt; Kamera).</li>
 <li><b>Siapkan titik registrasi.</b> Halaman Registrasi: Impor titik (CSV), atau pilih "menambah titik" lalu klik
 kanan permukaan 3D. Pakai minimal 4 titik yang tersebar, tidak segaris.</li>
@@ -251,7 +259,7 @@ citra. Kamera dan objek tidak boleh dipindah setelah registrasi. Selesai: tekan 
 </ol>
 <h3>Pintasan</h3>
 <p>Ctrl+O muat DICOM &middot; Ctrl+1 Penampil &middot; Ctrl+2 Registrasi &middot; Ctrl+3 Pengaturan &middot;
-F1 Panduan &middot; Ctrl+H Beranda &middot; F2 rekam titik &middot; Ctrl+Q keluar</p>
+Ctrl+4 Kalibrasi &middot; F1 Panduan &middot; Ctrl+H Beranda &middot; F2 rekam titik &middot; Ctrl+Q keluar</p>
 <h3>Mouse di 3D</h3>
 <p>Seret kiri: putar. Roda: zoom. Seret tengah: geser. Klik kanan permukaan: pindahkan stylus mouse, atau tambah
 titik (mode tambah di Registrasi).</p>

@@ -176,6 +176,16 @@ class StylusTracker:
         return out
 
 
+def buat_tracker(model, p_tip=None, calib=None, **kw):
+    """StylusTracker untuk stylus T, atau TrackerCincin kalau ketiga LED di model segaris (stylus cincin)."""
+    import stylus_cincin
+    if not stylus_cincin.segaris(model):
+        return StylusTracker(model, p_tip, **kw)
+    if calib is not None:                             # deteksi ikut memakai bentuk hasil ukur, bukan bentuk CAD
+        stylus_cincin.pakai_model(calib, model, p_tip)
+    return stylus_cincin.TrackerCincin(model, p_tip)
+
+
 class KalmanCV:
     """
     Filter Kalman 3D model kecepatan konstan untuk posisi ujung stylus.

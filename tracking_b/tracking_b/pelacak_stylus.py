@@ -37,6 +37,7 @@ Isi p.posisi()  (format sama dengan pesan UDP di kirim_data.py, plus beberapa ta
     n_led    : jumlah LED yang terlihat
     rms      : residual pencocokan 3 LED (mm), indikator kualitas; None kalau tidak TRACKING
     dir      : vektor satuan arah tunjuk stylus [dx, dy, dz]; None kalau tidak TRACKING
+    duga_mm  : perkiraan galat ujung (mm) dari letak kamera dan jumlah manik; hanya stylus cincin, selain itu None
     hilang_s : sudah berapa detik tidak TRACKING (0 kalau sedang TRACKING)
 
 Catatan thread
@@ -65,6 +66,11 @@ import geometri as g      # noqa: E402
 STATUS_WARNA = {"TRACKING": (0, 200, 0), "PARTIAL": (0, 165, 255), "LOST": (0, 0, 255),
                 "BELUM_MULAI": (160, 160, 160)}
 LED_WARNA = {"red": (0, 0, 255), "green": (0, 255, 0), "blue": (255, 80, 0)}
+MANIK_WARNA = {"red": (0, 0, 255), "green": (0, 200, 255), "blue": (0, 255, 0)}      # stylus cincin: merah, kuning, hijau
+
+
+def warna_led(nama):
+    return (MANIK_WARNA if cfg.STYLUS_CINCIN else LED_WARNA).get(nama, (255, 255, 255))
 
 
 class PelacakStylus:
@@ -161,7 +167,7 @@ class PelacakStylus:
             for img, det in ((kiri, ov.get("det_l", {})), (kanan, ov.get("det_r", {}))):
                 for nama, d in det.items():
                     if d is not None:
-                        cv2.circle(img, (int(d[0]), int(d[1])), 9, LED_WARNA.get(nama, (255, 255, 255)), 2)
+                        cv2.circle(img, (int(d[0]), int(d[1])), 9, warna_led(nama), 2)
             if ov.get("ujung_px") is not None and pos["status"] == "TRACKING":
                 cv2.circle(kiri, tuple(int(v) for v in ov["ujung_px"]), 7, (255, 0, 255), -1)
             teks = f"{pos['status']} ({pos['n_led']} LED)  {self._fps:.0f} fps"
@@ -247,7 +253,7 @@ class PelacakStylus:
     @staticmethod
     def _posisi_kosong():
         return {"x": None, "y": None, "z": None, "status": "BELUM_MULAI", "t": None, "frame": 0,
-                "n_led": 0, "rms": None, "dir": None, "hilang_s": 0.0, "_t_hilang": None}
+                "n_led": 0, "rms": None, "dir": None, "duga_mm": None, "hilang_s": 0.0, "_t_hilang": None}
 
     def _jalankan(self, target):
         try:
@@ -262,6 +268,11 @@ class PelacakStylus:
                 self._cv_rekam.notify_all()
 
     def _muat_model(self):
+        if cfg.LED_DETECT == "manik" and not os.path.exists(cfg.STYLUS_FILE):
+            import stylus_cincin
+            self._ada_pivot = True                  # ujung dari gambar CAD: cukup untuk mulai, tetap ukur di halaman Kalibrasi
+            print("[PelacakStylus] stylus cincin belum diukur: memakai ukuran dari gambar CAD.")
+            return stylus_cincin.model_bawaan()
         if not os.path.exists(cfg.STYLUS_FILE):
             raise FileNotFoundError(f"Model stylus belum ada: {cfg.STYLUS_FILE} "
                                     "(jalankan 4_ukur_model_stylus.py lalu 5_kalibrasi_pivot.py)")
@@ -299,10 +310,11 @@ class PelacakStylus:
             lama = self._posisi
             pos = {"x": lama["x"], "y": lama["y"], "z": lama["z"], "status": st, "t": round(t_cap, 6),
                    "frame": lama["frame"] + 1, "n_led": int(out["n_led"]),
-                   "rms": None, "dir": None, "hilang_s": 0.0, "_t_hilang": None}
+                   "rms": None, "dir": None, "duga_mm": None, "hilang_s": 0.0, "_t_hilang": None}
             if st == "TRACKING":
                 pos["x"], pos["y"], pos["z"] = (round(float(v), 3) for v in xyz)
                 pos["rms"] = None if out["rms"] is None else round(float(out["rms"]), 4)
+                pos["duga_mm"] = None if out.get("duga_mm") is None else round(float(out["duga_mm"]), 2)
                 pos["dir"] = None if arah is None else [round(float(a), 5) for a in arah]
             else:
                 pos["_t_hilang"] = lama["_t_hilang"] if lama["status"] != "TRACKING" and lama["_t_hilang"] else time.perf_counter()
@@ -362,7 +374,7 @@ class PelacakStylus:
             raise RuntimeError(f"Resolusi kalibrasi {self._info_kalibrasi['resolusi']} beda dengan config "
                                f"{[cfg.WIDTH, cfg.HEIGHT]}: kalibrasi ulang atau samakan config.py")
         model, p_tip = self._muat_model()
-        tracker, kf = g.StylusTracker(model, p_tip), g.KalmanCV()
+        tracker, kf = g.buat_tracker(model, p_tip, calib), g.KalmanCV()
         kirim = self._buat_pengirim()
 
         def proj(p):
@@ -406,8 +418,12 @@ class PelacakStylus:
         led = np.array([[-30.0, -160.0, 0], [0.0, -110.0, 0], [38.0, -145.0, 0]])
         pusat = led.mean(axis=0)
         model, p_tip = led - pusat, -pusat
+        if cfg.STYLUS_CINCIN:                             # tiga manik di satu garis, ujung di bawah
+            import stylus_cincin
+            led = np.c_[np.zeros(3), -stylus_cincin.LETAK, np.zeros(3)]
+            model, p_tip = led - led.mean(axis=0), -led.mean(axis=0)
         self._ada_pivot = True
-        tracker, kf = g.StylusTracker(model, p_tip), g.KalmanCV()
+        tracker, kf = g.buat_tracker(model, p_tip), g.KalmanCV()
         kirim = self._buat_pengirim()
         rng = np.random.default_rng(0)
         nama = ("red", "green", "blue")
@@ -443,7 +459,7 @@ class PelacakStylus:
                 ul, ur = proj(led_kam[i]), proj(led_kam[i], B)
                 det_l[n], det_r[n] = (ul[0], ul[1], 50.0), (ur[0], ur[1], 50.0)
                 for img, u in ((fl, ul), (fr, ur)):
-                    cv2.circle(img, (int(u[0]), int(u[1])), 6, LED_WARNA[n], -1)
+                    cv2.circle(img, (int(u[0]), int(u[1])), 6, warna_led(n), -1)
                     cv2.circle(img, (int(u[0]), int(u[1])), 3, (255, 255, 255), -1)
             self._proses(pts, t_cap, tracker, kf, p_tip, kirim, det_l, det_r, fl, fr, proj)
             self._siap.set()

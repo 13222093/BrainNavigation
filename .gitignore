@@ -3,3 +3,4 @@ __pycache__/
 dwinos/build/
 dwinos/dist/
 *.log
+setelan_lokal.json

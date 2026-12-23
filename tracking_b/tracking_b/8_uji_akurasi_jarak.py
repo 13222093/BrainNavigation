@@ -63,7 +63,7 @@ def ukur(truth, n_avg, ulang):
     data = np.load(tc.STYLUS_FILE)
     if "p_tip" not in data:
         raise RuntimeError("p_tip belum ada. Jalankan 5_kalibrasi_pivot.py dulu.")
-    tracker = g.StylusTracker(data["model"], data["p_tip"])
+    tracker = g.buat_tracker(data["model"], data["p_tip"], calib)
     cam = tc.StereoCamera()
 
     ids = list(truth.keys())

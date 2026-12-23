@@ -16,7 +16,8 @@ How the program runs: one timer, 60 times a second (on_tick):
     3. redraw the page that is visible     3D view + three slices, or the registration 3D view
     4. hand the sample to registration recording, the test tools and the log
 Everything else reacts to buttons. DwiNOS starts no threads of its own except one that
-opens the cameras (it takes seconds); tracking_b runs its own camera thread.
+opens the cameras (it takes seconds) and one while a calibration step runs (calibration_page.py);
+tracking_b runs its own camera thread.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from PyQt5.QtWidgets import (QApplication, QFileDialog, QInputDialog, QLabel, QM
 import dicom_loader
 import registration as reg
 from appconfig import APP_NAME, APP_VERSION, STATUS_TEXT, STYLE, TICK_HZ, dark_palette
+from calibration_page import CalibrationPage
 from pages import LEAN_SOURCES, SOURCES, TESTING_SOURCES, GuidePage, HomePage, SettingsPage, ViewerPage, status_html
 from registration_page import RegistrationPage
 from slices import SlicePanel
@@ -73,9 +75,11 @@ class MainWindow(QMainWindow):
         self.regpage = RegistrationPage(self.reg3d)
         self.testing = TestingPage(self.regpage) if with_tests else None
         self.settings = SettingsPage(self.sources, self.testing)
+        self.calibration = CalibrationPage()
+        self.resume_source = None          # stylus source to start again after a calibration step
         self.guide = GuidePage()
         self.stack = QStackedWidget()
-        for p in (self.home, self.viewer, self.regpage, self.settings, self.guide):
+        for p in (self.home, self.viewer, self.regpage, self.calibration, self.settings, self.guide):
             self.stack.addWidget(p)
         self.setCentralWidget(self.stack)
         self.square = QLabel()            # tracking square for the video / photodiode latency test
@@ -97,13 +101,17 @@ class MainWindow(QMainWindow):
         h.load.connect(self.open_dicom)
         h.viewer.connect(lambda: self.show_page(self.viewer))
         h.registration.connect(lambda: self.show_page(self.regpage))
+        h.calibration.connect(lambda: self.show_page(self.calibration))
         h.settings.connect(lambda: self.show_page(self.settings))
         h.guide.connect(lambda: self.show_page(self.guide))
         h.quit.connect(self.close)
-        for page in (self.viewer, self.regpage, self.settings, self.guide):
+        for page in (self.viewer, self.regpage, self.calibration, self.settings, self.guide):
             page.top.home.connect(lambda: self.show_page(self.home))
             page.top.quit.connect(self.close)
 
+        self.calibration.busy.connect(self.on_calibration_busy)
+        self.calibration.summary.connect(h.show_calibration)
+        self.calibration.reload()
         s = self.settings
         s.source_changed.connect(self.set_source)
         s.restart.connect(lambda: self.set_source(self.stylus.source))
@@ -124,7 +132,8 @@ class MainWindow(QMainWindow):
 
         for key, fn in (("Ctrl+O", self.open_dicom), ("Ctrl+H", lambda: self.show_page(self.home)),
                         ("Ctrl+1", lambda: self.show_page(self.viewer)), ("Ctrl+2", lambda: self.show_page(self.regpage)),
-                        ("Ctrl+3", lambda: self.show_page(self.settings)), ("F1", lambda: self.show_page(self.guide)),
+                        ("Ctrl+3", lambda: self.show_page(self.settings)),
+                        ("Ctrl+4", lambda: self.show_page(self.calibration)), ("F1", lambda: self.show_page(self.guide)),
                         ("F2", self.regpage.record_selected), ("Ctrl+Q", self.close)):
             QShortcut(QKeySequence(key), self, activated=fn)
 
@@ -132,6 +141,8 @@ class MainWindow(QMainWindow):
         if page in (self.viewer, self.regpage) and self.volume is None:
             QMessageBox.information(self, APP_NAME, "Muat citra DICOM terlebih dahulu.")
             return
+        if self.calibration.worker is not None and page is not self.calibration:
+            self.calibration.cancel()          # leaving the page gives the cameras back to the tracker
         self.stack.setCurrentWidget(page)
 
     # ------------------------------------------------------------------ stylus
@@ -148,6 +159,16 @@ class MainWindow(QMainWindow):
                                            dropout_every_s=8.0 if self.testing.sweep_dropout.isChecked() else None)
         self.stylus.start(source, path=self.sweep_path if source == "sweep" else None)
         self.settings.source.setCurrentIndex(self.sources.index(source))
+
+    def on_calibration_busy(self, busy: bool) -> None:
+        """A calibration step needs the cameras: stop the tracker, start it again afterwards."""
+        if busy:
+            if self.stylus.source in ("tracker", "tracker_sim"):
+                self.resume_source = self.stylus.source
+                self.stylus.stop()
+        elif self.resume_source:
+            source, self.resume_source = self.resume_source, None
+            self.set_source(source)
 
     def sweep_path(self, now):
         """The synthetic path is in image mm; like a mouse click, undo the registration."""
@@ -214,7 +235,7 @@ class MainWindow(QMainWindow):
         self.home.reg.detail.setText(f"{len(self.regpage.points)} titik, "
                                      f"{sum(p.tracker is not None for p in self.regpage.points)} terekam.")
         line = f"{status_html(st.state, text)} &nbsp; {reg_text}"
-        for page in (self.viewer, self.regpage, self.settings, self.guide):
+        for page in (self.viewer, self.regpage, self.calibration, self.settings, self.guide):
             page.top.status.setText(line)
         if self.stack.currentWidget() is self.settings and st.pelacak is not None:
             left, right = st.pelacak.gambar(overlay=True, skala=0.5)
@@ -313,6 +334,7 @@ class MainWindow(QMainWindow):
             self.timer.stop()
             if self.testing:
                 self.testing.stop()
+            self.calibration.stop()
             self.stylus.stop()
             for v in (self.view3d, self.reg3d):
                 v.close()

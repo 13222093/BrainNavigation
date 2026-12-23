@@ -48,7 +48,7 @@ def ukur(benda, n_avg):
     import tracker_core as tc
     calib = tc.load_calibration()
     data = np.load(tc.STYLUS_FILE)
-    tracker = g.StylusTracker(data["model"], data["p_tip"])
+    tracker = g.buat_tracker(data["model"], data["p_tip"], calib)
     cam = tc.StereoCamera()
     hasil = {}
     ids = list(benda.keys())

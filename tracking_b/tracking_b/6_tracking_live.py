@@ -83,7 +83,7 @@ def main():
         # belum ada ujung stylus (mis. marker breadboard): lacak PUSAT 3 LED
         print("p_tip belum ada -> yang dilacak adalah PUSAT 3 LED (marker tanpa ujung).")
         p_tip = np.zeros(3)
-    tracker = g.StylusTracker(data["model"], p_tip)
+    tracker = g.buat_tracker(data["model"], p_tip, calib)
     cam = tc.StereoCamera()
 
     jitter_buf, jitter_until = None, 0.0
