@@ -112,7 +112,7 @@ class Recorder:
 
     def feed(self, sample):
         """Give every sample. Returns (name, mean, spread, frames) when done, else None."""
-        if self.name is None or not sample.valid or not sample.new:
+        if self.name is None or not sample.valid or not sample.new or sample.estimated:
             return None
         self.frames.append(sample.raw)
         if len(self.frames) < self.n:

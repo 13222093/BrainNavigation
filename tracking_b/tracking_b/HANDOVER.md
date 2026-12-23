@@ -82,6 +82,7 @@ p.berhenti()
 |---|---|
 | `x`, `y`, `z` | Posisi **ujung stylus**, mm, frame kamera kiri |
 | `status` | `TRACKING` = valid. `PARTIAL` (2 LED / bentuk tidak cocok), `LOST` (≤ 1 LED) = tidak valid. `BELUM_MULAI` sebelum frame pertama |
+| `estimasi`, `hilang` | `True` dan warna LED yang tertutup kalau ujung dihitung dari LED yang tersisa. Tampilkan, tapi jangan dipakai untuk registrasi |
 | `t` | Detik (`time.perf_counter()`) saat frame diambil. Hanya selisihnya yang bermakna |
 | `frame` | Nomor urut frame |
 | `n_led` | Jumlah LED terlihat (berguna untuk pesan "LED tertutup") |

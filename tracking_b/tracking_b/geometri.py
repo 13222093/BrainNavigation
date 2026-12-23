@@ -120,11 +120,17 @@ class StylusTracker:
         PARTIAL  : hanya 2 LED, ATAU geometri tidak cocok (kemungkinan warna
                    tertukar / pantulan). Posisi ujung TIDAK dikeluarkan.
         LOST     : <= 1 LED
+    Satu LED tertutup: kalau dets (hasil detect_leds kiri dan kanan) ikut dikirim ke update() dan calib
+    dipasang, ujung dicoba dihitung dari LED yang tersisa (led_hilang.py). Hasilnya tetap TRACKING dengan
+    "estimasi": True dan "hilang": warna LED yang tertutup. Jangan dipakai untuk registrasi / kalibrasi.
     Posisi valid terakhir disimpan di self.last_tip (+ waktu), supaya UI bisa
     menahannya sambil menampilkan peringatan.
     """
 
-    def __init__(self, model, p_tip=None, tol_dist_mm=3.0, max_rms_mm=1.5):
+    def __init__(self, model, p_tip=None, tol_dist_mm=3.0, max_rms_mm=1.5, calib=None):
+        import led_hilang
+        self.led_hilang = led_hilang.buat(model, p_tip, calib)       # None = cara lama saja
+        self.pose_lama = None                        # (R, t, waktu, waktu 3 LED terakhir)
         self.model = np.asarray(model)               # (3,3) red, green, blue
         self.p_tip = None if p_tip is None else np.asarray(p_tip)
         self.tol = tol_dist_mm
@@ -134,7 +140,24 @@ class StylusTracker:
         self.last_tip = None
         self.last_ok_time = None
 
-    def update(self, pts, t_now=None):
+    def update(self, pts, t_now=None, dets=None):
+        out = self._tiga_led(pts)
+        out.update(estimasi=False, hilang=None, duga_mm=None)
+        if out["status"] != "TRACKING" and None not in (dets, t_now, self.led_hilang, self.pose_lama):
+            R, t, t_lama, t_tiga = self.pose_lama
+            p = self.led_hilang.cari(dets, R, t, t_now - t_lama, t_now - t_tiga)
+            if p is not None:
+                out.update(status="TRACKING", estimasi=True, **{k: p[k] for k in ("R", "t", "tip", "rms", "hilang", "duga_mm")})
+        if out["status"] == "TRACKING":
+            if t_now is not None:
+                self.pose_lama = (out["R"], out["t"], t_now, self.pose_lama[3] if out["estimasi"] else t_now)
+            if out["tip"] is not None:
+                self.last_tip = out["tip"]
+                self.last_ok_time = t_now
+        return out
+
+    def _tiga_led(self, pts):
+        """Cara biasa: pose dari 3 titik 3D."""
         names = ("red", "green", "blue")
         # titik NaN/inf (triangulasi gagal, mis. pasangan kiri-kanan salah) dianggap tidak terlihat
         visible = [n for n in names if pts.get(n) is not None and np.all(np.isfinite(pts[n]))]
@@ -171,8 +194,6 @@ class StylusTracker:
         out["status"] = "TRACKING"
         if self.p_tip is not None:
             out["tip"] = R @ self.p_tip + t
-            self.last_tip = out["tip"]
-            self.last_ok_time = t_now
         return out
 
 

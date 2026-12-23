@@ -13,6 +13,7 @@ Tombol:
          output/sampel_titik.csv; dikirim ke C hanya kalau KIRIM_SAMPEL = True
     K  : filter Kalman on/off (titik hijau = hasil Kalman, ungu = mentah)
     P  : cetak rincian waktu tiap tahap (profiling) 300 frame terakhir
+    H  : hitung ujung saat satu LED tertutup, on/off (untuk membandingkan dengan cara lama)
     J  : ukur jitter 10 detik (stylus harus DIAM, mis. ujung di cekungan)
     L  : mulai/stop log CSV ke output/log_tracking.csv
     Q  : keluar
@@ -83,7 +84,7 @@ def main():
         # belum ada ujung stylus (mis. marker breadboard): lacak PUSAT 3 LED
         print("p_tip belum ada -> yang dilacak adalah PUSAT 3 LED (marker tanpa ujung).")
         p_tip = np.zeros(3)
-    tracker = g.StylusTracker(data["model"], p_tip)
+    tracker = g.StylusTracker(data["model"], p_tip, calib=calib)
     cam = tc.StereoCamera()
 
     jitter_buf, jitter_until = None, 0.0
@@ -93,6 +94,7 @@ def main():
     proc_ms = []          # latensi proses: grab -> pose/ujung siap (ms)
     prof = []             # rincian waktu per tahap per frame (ms)
     kf, use_kf = g.KalmanCV(), False
+    cadangan = None       # tombol H: tempat menyimpan led_hilang selama dimatikan
     kirim = None
     if getattr(cfg, "KIRIM_DATA", False):
         import kirim_data
@@ -116,7 +118,8 @@ def main():
         tb = time.perf_counter()
         pts = tc.triangulate_all(dl, dr, calib)
         tcc = time.perf_counter()
-        out = tracker.update(pts, t_cap)
+        out = tracker.update(pts, t_cap, (dl, dr))
+        estimasi = bool(out.get("estimasi"))          # satu LED tertutup: ujung dihitung dari LED yang tersisa
         td = time.perf_counter()
         tip_kf = None
         if out["status"] == "TRACKING":
@@ -133,7 +136,7 @@ def main():
                 xyz = tip_kf if (use_kf and tip_kf is not None) else out["tip"]
             kirim.kirim_pose(t_cap, st, xyz, n_led=out["n_led"], rms=out["rms"],
                              arah=kirim_data.arah_tunjuk(out["R"], p_tip) if st == "TRACKING" else None)
-        if sample_buf is not None and st == "TRACKING":
+        if sample_buf is not None and st == "TRACKING" and not estimasi:
             sample_buf.append(tip_kf if (use_kf and tip_kf is not None) else out["tip"])
             if len(sample_buf) >= 30:
                 if kirim is not None:
@@ -169,7 +172,7 @@ def main():
 
         # --- jitter ---
         if jitter_buf is not None:
-            if st == "TRACKING":
+            if st == "TRACKING" and not estimasi:
                 jitter_buf.append(tip_kf if (use_kf and tip_kf is not None) else out["tip"])
             if now >= jitter_until:
                 J = np.array(jitter_buf)
@@ -187,7 +190,8 @@ def main():
             tk = tip_kf if tip_kf is not None else [np.nan] * 3
             log_writer.writerow([f"{t_cap:.4f}", st, out["n_led"], *[f"{v:.3f}" for v in tip],
                                  *[f"{v:.3f}" for v in tk],
-                                 f"{out['rms']:.3f}" if out["rms"] is not None else "", f"{gap:.1f}"])
+                                 f"{out['rms']:.3f}" if out["rms"] is not None else "", f"{gap:.1f}",
+                                 out.get("hilang") or ""])
 
         # --- tampilan ---
         n_fps += 1
@@ -195,10 +199,13 @@ def main():
             fps, n_fps, t_fps = n_fps / (now - t_fps), 0, now
         tc.draw_detections(fl, dl, "KIRI")
         tc.draw_detections(fr, dr, "KANAN")
-        color = STATUS_COLOR[st]
+        color = (0, 220, 220) if estimasi else STATUS_COLOR[st]
         recent = proc_ms[-30:]
         cv2.putText(fl, f"{st}  ({out['n_led']} LED)  {fps:.0f} fps  proses {np.mean(recent):.0f} ms",
                     (30, 85), cv2.FONT_HERSHEY_SIMPLEX, 1.0, color, 2)
+        if estimasi:
+            cv2.putText(fl, f"PERKIRAAN: {out['hilang']} tertutup, galat kira-kira {out['duga_mm']:.1f} mm", (30, 215),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.9, color, 2)
         if st == "TRACKING":
             tip = out["tip"]
             cv2.circle(fl, project_left(tip, calib), 7, (255, 0, 255), -1)
@@ -231,6 +238,9 @@ def main():
             use_kf = not use_kf
             kf.reset()
             print(f"Kalman {'ON' if use_kf else 'OFF'}")
+        elif k == ord("h") and hasattr(tracker, "led_hilang"):
+            tracker.led_hilang, cadangan = cadangan, tracker.led_hilang
+            print(f"Hitung ujung saat satu LED tertutup: {'ON' if tracker.led_hilang is not None else 'OFF'}")
         elif k == ord("s"):
             sample_buf = []
             print("Merekam titik sampel... tahan ujung stylus DIAM")
@@ -242,7 +252,7 @@ def main():
                 log_file = open("output/log_tracking.csv", "w", newline="")
                 log_writer = csv.writer(log_file)
                 log_writer.writerow(["t", "status", "n_led", "tip_x", "tip_y", "tip_z",
-                                     "kf_x", "kf_y", "kf_z", "rms", "grab_gap_ms"])
+                                     "kf_x", "kf_y", "kf_z", "rms", "grab_gap_ms", "led_tertutup"])
             else:
                 log_file.close()
                 log_file, log_writer = None, None
