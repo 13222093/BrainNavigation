@@ -33,6 +33,7 @@ TOL_JARAK = 5.0          # mm, beda jarak antar-manik dengan model
 TOL_EPIPOLAR = 3.0       # px
 DERAU_PX = 0.3           # derau titik tengah untuk perkiraan galat ujung
 MAKS_DUGA = 5.0          # mm; di atas ini posisi ujung tidak dikeluarkan
+UJUNG_KE_KAMERA = 20.0   # derajat; ujung menghadap kamera lebih lurus dari ini = posisi tidak dikeluarkan
 RENTANG_Z = (250.0, 3500.0)
 HUE_AWAL = np.array([0.0, 18.0, 62.0])        # skala OpenCV, merah di sekitar 0
 HUE_TOL = np.array([13.0, 12.0, 28.0])
@@ -420,6 +421,9 @@ class Pelacak:
         # sumbu hampir menunjuk ke kamera: siluet tinggal sabit tipis, koreksinya kurang pasti
         miring = min(np.degrees(np.arccos(abs(float(a @ (self.pusat[k] - c))) / np.linalg.norm(self.pusat[k] - c))) for k in (0, 1))
         duga = float(np.hypot(duga, 2.0 * max(0.0, (40.0 - miring) / 15.0)))
+        # ujung menghadap kamera: gagang menutup manik belakang, galatnya bisa 5-6 mm tanpa ketahuan, jadi dibuang
+        if miring < UJUNG_KE_KAMERA and min(float(a @ (self.pusat[k] - c)) for k in (0, 1)) < 0:
+            duga = max(duga, 2 * MAKS_DUGA)
         # tinggal dua manik dan luasnya timpang: satu mungkin tertutup sebagian, geserannya terbawa sampai ke ujung
         sisa = sorted(utuh[q] for q in {o[4] for o in amat})
         if len(sisa) == 2 and sisa[0] < 0.82 * sisa[1]:
