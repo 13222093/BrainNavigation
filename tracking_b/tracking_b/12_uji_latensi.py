@@ -59,7 +59,7 @@ def siapkan_tracker():
     if os.path.exists(tc.STYLUS_FILE):
         import geometri as g
         d = np.load(tc.STYLUS_FILE)
-        TRACK["tracker"] = g.StylusTracker(d["model"], d["p_tip"] if "p_tip" in d else np.zeros(3))
+        TRACK["tracker"] = g.buat_tracker(d["model"], d["p_tip"] if "p_tip" in d else np.zeros(3))
         TRACK["kf"] = g.KalmanCV()
         print("Siklus uji = siklus tracking penuh: deteksi + triangulasi + pose + Kalman + tampilan.")
     else:

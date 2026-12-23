@@ -54,7 +54,7 @@ def main():
 
     calib = tc.load_calibration()
     data = dict(np.load(tc.STYLUS_FILE))
-    tracker = g.StylusTracker(data["model"], tol_dist_mm=args.tol)
+    tracker = g.buat_tracker(data["model"], calib=calib, tol_dist_mm=args.tol)
     print("Model jarak antar-LED (dari langkah 4): " +
           ", ".join(f"{k} {v:.1f} mm" for k, v in tracker.model_dist.items()))
     cam = tc.StereoCamera()

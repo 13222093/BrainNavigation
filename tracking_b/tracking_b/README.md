@@ -103,6 +103,7 @@ python 6_tracking_live.py
 |---|---|
 | S | Titik sampel: rata-rata 30 frame TRACKING, dicetak + disimpan ke `output/sampel_titik.csv` |
 | K | Filter Kalman on/off |
+| H | Hitung ujung saat satu LED tertutup, on/off (untuk membandingkan dengan cara lama) |
 | J | Ukur jitter 10 s (stylus harus diam) |
 | P | Profiling waktu per tahap |
 | L | Mulai/stop log CSV ke `output/log_tracking.csv` |
@@ -110,6 +111,18 @@ python 6_tracking_live.py
 
 Console mencetak `[PULIH] hilang x s | LED terlihat -> TRACKING y ms` tiap kali tracking kembali setelah oklusi.
 Kalau `KIRIM_DATA = True` di `config.py`, posisi juga dikirim lewat UDP tiap frame.
+
+**Satu LED tertutup (stylus T, `led_hilang.py`).** Status tetap `TRACKING` dengan tulisan `PERKIRAAN` kalau:
+
+| Yang tertutup | Ujung |
+|---|---|
+| Kuning, di satu atau dua kamera | Dihitung dari merah dan hijau, yang hampir segaris dengan ujung |
+| Merah atau hijau, di satu kamera saja | Dihitung dari piksel yang tersisa, paling lama 1 s sejak 3 LED terakhir terlihat |
+| Merah atau hijau, di dua kamera | Tidak dikeluarkan (`PARTIAL`): putaran di garis dua LED yang tersisa tidak terlihat |
+
+Posisi perkiraan tidak dipakai untuk titik sampel, jitter, dan registrasi. Matikan dengan `LED_HILANG = 0` di
+`config.py`. Uji tanpa kamera: `python uji_led_hilang.py`. Batas yang diketahui: hijau tertutup di dua kamera
+sambil ada pantulan hijau di dekatnya masih bisa lolos dan ujungnya meleset belasan mm.
 
 ---
 
@@ -168,6 +181,7 @@ Per frame:
    dipilih yang error proyeksi ulangnya terkecil.
 3. **Pose stylus** (Kabsch/SVD): identitas LED dicek dari **jarak antar-LED** (toleransi 3 mm), bukan hanya warna.
    Status `TRACKING` (3 LED, bentuk cocok), `PARTIAL` (2 LED / bentuk tidak cocok), `LOST` (≤ 1 LED).
+   Satu LED tertutup bisa tetap `TRACKING`, lihat `led_hilang.py`.
    Titik hasil triangulasi yang rusak (NaN/inf) dianggap LED tidak terlihat.
 4. **Ujung stylus**: `tip = R · p_tip + t`, `p_tip` dari kalibrasi pivot.
 5. **Kalman** kecepatan konstan (opsional): meredam jitter acak; tidak memperbaiki error sistematik (kalibrasi).

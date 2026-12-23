@@ -166,7 +166,9 @@ def lock_exposure(cap, name, exposure=None, gain=None, max_bright=40.0):
 class StereoCamera:
     """Dua kamera dibaca bergantian dengan grab() lalu retrieve()."""
 
-    def __init__(self, left=LEFT_CAMERA_INDEX, right=RIGHT_CAMERA_INDEX):
+    def __init__(self, left=None, right=None):
+        left = LEFT_CAMERA_INDEX if left is None else left          # dibaca saat dipanggil: bisa diganti saat program jalan
+        right = RIGHT_CAMERA_INDEX if right is None else right
         print(f"[config] {cfg.__file__} | backend {getattr(cfg, 'BACKEND', 'DSHOW')} | "
               f"{WIDTH}x{HEIGHT} | exposure {EXPOSURE}")
         self.cap_l = setup_camera(left)
@@ -418,6 +420,9 @@ def detect_leds(frame, cam="L"):
     (> 1 = ada blob ekstra: pantulan / benda terang lain).
     cam: "L" atau "R" (mode rank menyimpan hue acuan per kamera).
     """
+    if LED_DETECT == "manik":
+        import stylus_cincin
+        return stylus_cincin.deteksi(frame, cam)
     if LED_DETECT == "hsv":
         return _detect_hsv(frame)
     if LED_DETECT == "adaptif":
@@ -468,6 +473,11 @@ def triangulate_all(det_l, det_r, calib):
     (geometri epipolar). Jadi kalau warna di satu kamera tertukar, pasangannya
     tetap benar. Nama hasil = nama dari kamera kiri.
     """
+    if LED_DETECT == "manik":
+        import stylus_cincin
+        pts = stylus_cincin.triangulasi(det_l, det_r, calib)
+        last_match["swapped"], last_match["err_px"] = False, None if pts.pose is None else 2 * pts.pose["rms_px"]
+        return pts
     names_l = [n for n in LED_NAMES if det_l.get(n) is not None]
     names_r = [n for n in LED_NAMES if det_r.get(n) is not None]
     if len(names_l) == 3 and len(names_r) == 3:

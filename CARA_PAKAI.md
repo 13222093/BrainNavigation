@@ -106,10 +106,61 @@ dari folder mana pun script dijalankan.
 | `output\stereo_calib.npz` | `2_calibrate.py` | kalibrasi intrinsik + stereo kedua kamera | kamera digeser/diputar, ring zoom/fokus diputar, resolusi diganti |
 | `output\stylus_model.npz` | `4_ukur_model_stylus.py` lalu `5_kalibrasi_pivot.py` | posisi 3 LED pada stylus + posisi ujung (`p_tip`) | stylus baru, LED dipindah, ujung diganti |
 | `output\hsv.json` (jika ada) | `9_tuning_hsv.py` | rentang warna LED (hanya untuk `LED_DETECT = "hsv"`) | lampu ruangan berubah |
+| `setelan_lokal.json` (jika ada) | DwiNOS, halaman Kalibrasi langkah 1 dan pilihan Jenis stylus | index kamera kiri/kanan di komputer ini dan jenis stylus, menimpa `config.py` | langkah 1 diulang, stylus diganti |
+| `output\stylus_cincin.npz` (jika ada) | halaman Kalibrasi langkah 3 dan 4, saat stylus cincin dipilih | jarak tiga manik + posisi ujung | stylus cincin baru dirakit, ujung diganti |
 
-### 4.2 Cara yang disarankan: kalibrasi langsung di folder ini
+Halaman **Kalibrasi** di DwiNOS (bagian 4.2) menulis ke file yang sama. File lama selalu
+disalin dulu ke `output\arsip\`. `output\stereo_calib_lensa.npz` berisi ketelitian lensa
+dan galat; hanya dipakai oleh halaman itu.
 
-Kalibrasi dilakukan pada komputer yang tersambung ke rig, **di dalam folder ini**. Hasilnya
+### 4.2 Cara yang disarankan: halaman Kalibrasi di DwiNOS
+
+Buka **Beranda > Kalibrasi** (Ctrl+4). Pelacakan dihentikan selama satu langkah berjalan dan
+dinyalakan lagi sesudahnya dengan hasil baru; DwiNOS tidak perlu ditutup. Papan catur harus
+rata, dan `SQUARE_SIZE_MM` di `config.py` harus sesuai ukuran kotak yang diukur jangka sorong.
+
+| Langkah | Yang dilakukan | Yang terjadi |
+|---|---|---|
+| 1 Kamera | tekan Mulai, tunjukkan papan | kamera dicari, kiri/kanan diperiksa dari posisi papan, index disimpan |
+| 2 Kalibrasi kamera | pilih **Penuh**, **Cepat** atau **Ayun stylus**, ikuti garis kuning | foto diambil sendiri saat papan diam, berhenti sendiri kalau sudah cukup teliti |
+| 3 Model stylus | hadapkan semua LED ke kedua kamera | bentuk LED diukur; ujung lama dihapus, jadi langkah 4 wajib diulang |
+| 4 Ujung stylus | ujung di cekungan, putar dan miringkan ke semua arah | residual di atas 1,5 mm ditolak dan ujung lama tetap dipakai |
+| 5 Cek akurasi | tunjukkan papan di 3 pose | jarak 200 mm di papan diukur dengan kalibrasi yang dipakai |
+
+Pilihan di langkah 2:
+
+- **Penuh** (8 sampai 15 foto): pertama kali, atau setelah ring zoom/fokus berubah.
+- **Cepat** (5 sampai 8 foto): kamera tergeser tetapi ring tidak disentuh. Kalau panjang fokus
+  terukur bergeser lebih dari 1,5 % hasilnya ditolak dan diminta kalibrasi Penuh. Perubahan ring
+  yang lebih kecil dari itu bisa lolos, jadi pakai Penuh kalau ragu.
+- **Ayun stylus** (tanpa papan): hanya posisi antar-kamera, lensa memakai kalibrasi lama. Baru
+  diuji dengan simulasi, belum dengan kamera asli; periksa hasilnya dengan langkah 5.
+
+Hasil "kurang" tidak disimpan kecuali tombol **Pakai saja** ditekan. Kenapa tidak perlu 25 foto:
+pada 6 set foto asli, 8 foto beragam memberi galat jarak 200 mm yang sama dengan 20 foto (median
+0,45 dan 0,43 mm). Rinciannya di `tracking_b\tracking_b\diagnosis\hasil_jumlah_foto.md`.
+
+### 4.2a Stylus cincin (tiga manik menyala)
+
+Pilih **Jenis stylus > Stylus cincin** di halaman Kalibrasi sebelum langkah 3. Pilihan ini disimpan di
+komputer itu saja. Stylus T tetap pilihan awal, dan model keduanya disimpan di file terpisah, jadi
+boleh bolak-balik tanpa kalibrasi ulang.
+
+- Manik hijau dekat ujung, merah di belakang gagang, kuning di ekor.
+- Cukup dua dari tiga manik terlihat di kedua kamera. Stylus boleh diputar bebas pada sumbunya.
+- Sebelum langkah 3 dikerjakan, ukuran dari gambar rancangan yang dipakai (42, 145, 205 mm dari ujung).
+- Frame dengan perkiraan galat ujung di atas 5 mm tidak dipakai, statusnya jadi tidak terlacak.
+- Baru diuji dengan gambar buatan dan foto latar asli. Belum pernah dicoba dengan stylus sungguhan.
+- Terang manik diukur dengan `python cek_terang.py` (tutup DwiNOS dulu). Angka terendah harus di atas 80; tombol S menyimpan
+  exposure untuk laptop itu.
+- Kalibrasi kamera atau pivot yang baru menghapus registrasi lama. Rekam ulang titiknya. Berlaku juga untuk stylus T. Jangan
+  memuat sesi registrasi yang disimpan sebelum kalibrasi itu.
+
+Uji tanpa kamera: `python uji_cincin.py` di `tracking_b\tracking_b\`.
+
+### 4.2b Cara lama: script satu per satu
+
+Masih bisa dipakai, misalnya untuk mencari masalah. Kalibrasi dilakukan pada komputer yang tersambung ke rig, **di dalam folder ini**. Hasilnya
 langsung dipakai DwiNOS; tidak ada file yang perlu disalin. Urutannya (detail lengkap di
 `tracking_b\tracking_b\README.md` dan `docs\kalibrasi.md`):
 
@@ -132,6 +183,7 @@ python 5_kalibrasi_pivot.py            # ujung di cekungan blok pivot, putar 15-
 python 6_tracking_live.py              # cek: status TRACKING, posisi masuk akal
 ```
 
+Kalau `setelan_lokal.json` ada, index kamera dan exposure di file itu yang dipakai script, bukan yang di `config.py`.
 **DwiNOS harus ditutup** selama script kalibrasi berjalan (kamera hanya bisa dipakai satu program).
 
 ### 4.3 Setelah kalibrasi: cek di DwiNOS
@@ -175,14 +227,14 @@ library Python baru: tambahkan nama library itu ke daftar `TRACKING_B_NEEDS` di
 
 Kalibrasi milik **rig**, bukan komputer: selama kamera tidak digeser, `output\` tetap berlaku.
 Yang sering berubah antar komputer adalah **index kamera** (webcam laptop bisa jadi index 0).
-Jalankan `python 0_cek_kamera.py --scan` dan `--kiri-kanan`, lalu sesuaikan `config.py`.
+Ulangi langkah 1 di halaman Kalibrasi. `setelan_lokal.json` milik satu komputer, jangan ikut disalin.
 
 ### 4.7 Kapan wajib kalibrasi ulang
 
 - Kamera digeser, diputar, atau rig dibongkar.
 - Ring zoom, fokus, atau iris lensa diputar (sebaiknya ring dilakban).
 - Resolusi di `config.py` diganti.
-- Stylus baru atau LED dipindah: ulangi `4_ukur_model_stylus.py` dan `5_kalibrasi_pivot.py`.
+- Stylus baru atau LED dipindah: ulangi langkah 3 dan 4 di halaman Kalibrasi.
 
 Mengganti exposure **tidak** perlu kalibrasi ulang.
 Setelah registrasi, **balok/kepala dan rig kamera tidak boleh bergeser** (tidak ada marker
@@ -215,8 +267,8 @@ cd dwinos
 python -m pytest -q
 ```
 
-Hasil yang benar: `22 passed`. Uji ini memeriksa pembacaan DICOM, registrasi, alat uji, dan
-menjalankan simulasi tracking_b lewat DwiNOS sambil memastikan tidak ada satu file tracking_b
+Hasil yang benar: `40 passed`. Uji ini memeriksa pembacaan DICOM, registrasi, alat uji, kalibrasi
+(papan dan stylus buatan yang jawabannya diketahui, serta foto papan asli), dan menjalankan simulasi tracking_b lewat DwiNOS sambil memastikan tidak ada satu file tracking_b
 pun yang berubah.
 
 ---

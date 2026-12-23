@@ -16,8 +16,9 @@ from PyInstaller.utils.hooks import collect_data_files, collect_submodules
 HERE = Path(SPECPATH)
 LEAN = os.environ.get("DWINOS_BUILD", "uji") == "lean"
 NAME = "DwiNOS" if LEAN else "DwiNOS_Uji"
-THEIR_MODULES = ["config", "geometri", "tracker_core", "pelacak_stylus", "kirim_data", "arsip"]
-TRACKING_B_NEEDS = ["cv2", "numpy", "itertools", "json", "os", "socket", "sys", "threading", "time"]
+THEIR_MODULES = ["config", "geometri", "tracker_core", "pelacak_stylus", "kirim_data", "arsip",
+                 "kalibrasi_inti", "setelan_lokal", "stylus_cincin"]
+TRACKING_B_NEEDS = ["cv2", "numpy", "itertools", "json", "os", "shutil", "socket", "sys", "threading", "time"]
 TESTING_FILES = ["testing", "testing_page"]
 
 hidden = TRACKING_B_NEEDS + collect_submodules("pydicom") + collect_submodules("vtkmodules")

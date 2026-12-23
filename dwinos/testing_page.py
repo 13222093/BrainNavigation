@@ -210,7 +210,7 @@ class TestingPage(QTabWidget):
         if self.trajectory.recording and sample.new:
             self.traj_out.setText(f"{len(self.trajectory.rows)} sampel")
         self.log.write(sample, world, t_drawn)
-        if self.touch is not None and sample.valid and sample.new:
+        if self.touch is not None and sample.valid and sample.new and not sample.estimated:
             self.touch[0].append(sample.raw)
             self.touch[1].append(sample.t)
             if len(self.touch[0]) >= self.fr_frames.value():

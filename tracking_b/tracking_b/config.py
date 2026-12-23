@@ -8,6 +8,7 @@ PENTING: setelah mencetak checkerboard, UKUR ULANG ukuran kotak dengan jangka so
 dan isi SQUARE_SIZE_MM di bawah. Beda 1% di sini = error 1% di semua pengukuran 3D.
 """
 
+import json
 import os
 
 # Folder paket ini. Semua path di bawah dibuat absolut dari sini, jadi program tetap
@@ -37,6 +38,7 @@ BACKEND = "DSHOW"     # kamera ELP: DSHOW buka 1,6 s, MJPG 89 fps (MSMF buka +-4
 # (mis. LED hijau GaP yang redup), LED redup dicari lagi di ambang BRIGHT_V_MIN; titik
 # tengahnya dari piksel >= 70% puncak LED itu sendiri (pendaran casing tidak ikut).
 # Kembali ke perilaku lama: LED_DETECT = "rank".
+# "manik" = stylus cincin (3 manik menyala sesumbu ujung, stylus_cincin.py). Dipasang oleh pasang_stylus() di bawah.
 LED_DETECT = "adaptif"
 BRIGHT_V = 180        # ambang terang untuk mode rank; turunkan kalau LED tidak terdeteksi
 BRIGHT_V_MIN = 100    # ambang LED redup (mode adaptif saja); naikkan kalau benda lain ikut terdeteksi
@@ -92,3 +94,38 @@ KIRIM_PORT = 5005
 KIRIM_LENGKAP = False       # True = tambah "n_led", "rms", "dir" (arah stylus) di tiap pesan
 KIRIM_SAMPEL = False        # True = tombol S juga mengirim {"type": "sample", ...} ke C
                             # (default mati: sesuai kesepakatan, C merata-rata fiducial sendiri)
+
+# ---------------------------------------------------------------------------
+# SATU LED TERTUTUP (stylus T, led_hilang.py)
+# 1 = ujung tetap dihitung kalau kuning tertutup, atau satu LED tertutup di satu kamera saja.
+# 0 = cara lama: ketiga LED harus terlihat di kedua kamera.
+# ---------------------------------------------------------------------------
+LED_HILANG = 1
+
+# ---------------------------------------------------------------------------
+# JENIS STYLUS
+# 0 = stylus T (3 LED di satu muka), 1 = stylus cincin (3 manik menyala, terlihat dari semua sisi).
+# Tiap jenis punya file model sendiri, jadi berganti stylus tidak menghapus kalibrasi yang lain.
+# ---------------------------------------------------------------------------
+STYLUS_CINCIN = 0
+_BIASA = (LED_DETECT, STYLUS_FILE)
+
+
+def pasang_stylus(cincin):
+    global STYLUS_CINCIN, LED_DETECT, STYLUS_FILE
+    STYLUS_CINCIN = int(bool(cincin))
+    LED_DETECT, STYLUS_FILE = ("manik", os.path.join(OUTPUT_DIR, "stylus_cincin.npz")) if cincin else _BIASA
+
+
+# ---------------------------------------------------------------------------
+# SETELAN KOMPUTER INI: setelan_lokal.json (ditulis halaman Kalibrasi di DwiNOS) menimpa nilai di atas
+# ---------------------------------------------------------------------------
+try:
+    with open(os.path.join(BASE_DIR, "setelan_lokal.json"), encoding="utf-8") as _f:
+        for _k, _v in json.load(_f).items():
+            if _k in ("LEFT_CAMERA_INDEX", "RIGHT_CAMERA_INDEX", "EXPOSURE", "STYLUS_CINCIN"):
+                globals()[_k] = int(_v)
+except (OSError, ValueError, AttributeError, TypeError):
+    pass
+pasang_stylus(STYLUS_CINCIN)
+

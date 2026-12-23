@@ -258,6 +258,16 @@ class RegistrationPage(QWidget):
         self.T = None
         self.refresh()
 
+    def calibration_changed(self) -> None:
+        """New camera or tip calibration: positions recorded before it are in the old coordinates, so drop them."""
+        if self.T is None and all(p.tracker is None for p in self.points):
+            return
+        self.T = None
+        for p in self.points:
+            p.tracker = p.spread = None
+        self.message.setText("Kalibrasi berubah, jadi registrasi lama dihapus. Rekam ulang tiap titik lalu hitung lagi.")
+        self.refresh()
+
     def save(self) -> None:
         path, _ = QFileDialog.getSaveFileName(self, "Simpan sesi", "registrasi.json", "JSON (*.json)")
         if path:
