@@ -370,7 +370,11 @@ def main() -> None:
     app.setStyle("Fusion")
     app.setPalette(dark_palette())
     win = MainWindow("off" if args.source == "sweep" else args.source, args.lean)
-    win.show()
+    room = app.primaryScreen().availableGeometry()   # screen without the taskbar
+    if win.width() > room.width() or win.height() + 40 > room.height():      # 40: the title bar
+        win.showMaximized()
+    else:
+        win.show()
     if args.dicom:
         win.open_dicom(args.dicom)
     if args.source == "sweep":                        # the synthetic path needs the scan first

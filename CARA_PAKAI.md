@@ -257,6 +257,9 @@ Klik ganda `4_buat_exe.bat` (5-15 menit). Hasil:
   foldernya sendiri; kalau .exe dipindah ke luar folder ini, tracking_b tidak ditemukan.
 - Jangan memindahkan .exe saja; folder `_internal` di sebelahnya wajib ikut.
 - tracking_b **tidak** dimasukkan ke dalam .exe, jadi kalibrasi baru langsung terpakai tanpa build ulang.
+- Skrip memakai lingkungan Python sendiri di `dwinos\build\env` (dibuat sekali, sekitar 0,8 GB), supaya paket besar lain
+  di komputer itu tidak ikut terbungkus. Folder `dwinos\build` boleh dihapus sesudahnya.
+- Kode di `dwinos\` ikut dibekukan di dalam .exe: kalau kodenya berubah, build ulang.
 - .exe tidak punya jendela konsol; pesan error ditulis ke `dwinos.log` di folder user
   (`C:\Users\NAMA\dwinos.log`).
 

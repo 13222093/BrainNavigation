@@ -5,19 +5,23 @@ rem   dist\DwiNOS\DwiNOS.exe          versi ringkas untuk dipakai, tanpa alat uj
 rem Salin seluruh folder dist\<nama>, bukan hanya .exe-nya.
 cd /d "%~dp0"
 
-echo [1/4] Memasang paket...
-python -m pip install -r requirements.txt pygrabber pyinstaller || goto :fail
+rem Lingkungan Python sendiri di build\env: paket lain di komputer ini (torch, tensorflow, ...) tidak ikut
+rem terbungkus. Tanpa ini hasilnya bisa beberapa GB dan jauh lebih lama.
+set PY=build\env\Scripts\python.exe
+echo [1/4] Menyiapkan lingkungan dan memasang paket...
+if not exist %PY% python -m venv build\env || goto :fail
+%PY% -m pip install -r requirements.txt pygrabber pyinstaller || goto :fail
 
 echo [2/4] Menjalankan pengujian...
-python -m pytest -q || echo Pengujian gagal: periksa pesan di atas. Executable tetap dibuat.
+%PY% -m pytest -q || echo Pengujian gagal: periksa pesan di atas. Executable tetap dibuat.
 
 echo [3/4] Membuat DwiNOS_Uji (lengkap)...
 set DWINOS_BUILD=uji
-python -m PyInstaller --noconfirm --clean DwiNOS.spec || goto :fail
+%PY% -m PyInstaller --noconfirm --clean DwiNOS.spec || goto :fail
 
 echo [4/4] Membuat DwiNOS (ringkas)...
 set DWINOS_BUILD=lean
-python -m PyInstaller --noconfirm --clean DwiNOS.spec || goto :fail
+%PY% -m PyInstaller --noconfirm --clean DwiNOS.spec || goto :fail
 
 echo.
 echo Selesai:
